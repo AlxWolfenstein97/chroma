@@ -1,11 +1,12 @@
 #!/usr/bin/python3
-"""chroma-sync-root — copy staged GTK/Qt theme files into root's config.
+"""chroma-sync-root — copy staged GTK theme files into root's config.
 
 Must run as root (via sudo -n from chroma-apply, or manually with sudo/pkexec).
 Only copies paths listed in the stage manifest; never follows unexpected paths.
 
 Generated GTK3 wrapper themes land in /root/.local/share/themes so root GTK
 apps can resolve the theme name written into /root/.config/gtk-3.0/settings.ini.
+Qt is left to Omarchy's qtengine; Chroma no longer stages qt5ct/qt6ct files.
 """
 
 from __future__ import annotations
@@ -24,8 +25,6 @@ ROOT_DATA = Path("/root/.local/share")
 CONFIG_PREFIXES = (
     "gtk-3.0/",
     "gtk-4.0/",
-    "qt5ct/",
-    "qt6ct/",
 )
 DATA_PREFIXES = ("themes/",)
 WRAPPER_DIR_RE = re.compile(r"-chroma-[ab]$")

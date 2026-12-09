@@ -45,9 +45,6 @@ export CHROMA_ROOT_STAGE="$tmp/stage"
 export CHROMA_THEMES_DIR="$tmp/themes"
 export CHROMA_NO_GSETTINGS=1
 export CHROMA_NO_ROOT=1
-export CHROMA_NO_QT_ENV=1
-export CHROMA_QT6_DIR="$tmp/qt6"
-export CHROMA_QT5_DIR="$tmp/qt5"
 export CHROMA_QT_ENV_FILE="$tmp/environment.d/99-chroma-qt.conf"
 
 # settings.ini is shared with the user and other Omarchy tooling. Seed
@@ -118,7 +115,7 @@ grep -q 'accent_bg_color #ff3d9a' "$tmp/gtk4/gtk.css" && pass "gtk4 accent" || b
   && pass "apply keeps unowned environment.d file" \
   || bad "apply deleted an unowned environment.d file"
 
-# GTK3 uses a generated wrapper theme so it (and Qt) can repaint live.
+# GTK3 uses a generated wrapper theme so it can repaint live.
 wrap=$(sed -n 's/^gtk-theme-name=//p' "$tmp/gtk3/settings.ini")
 case $wrap in
   *-chroma-a|*-chroma-b) pass "gtk3 wrapper theme name ($wrap)" ;;
@@ -408,8 +405,6 @@ apply_ini_fixture() {
   CHROMA_STATE_DIR="$f/state" \
   CHROMA_ROOT_STAGE="$f/stage" \
   CHROMA_THEMES_DIR="$f/themes" \
-  CHROMA_QT6_DIR="$f/qt6" \
-  CHROMA_QT5_DIR="$f/qt5" \
   CHROMA_QT_ENV_FILE="$f/environment.d/99-chroma-qt.conf" \
   "$here/bin/chroma-apply" --no-restart --no-root "$@"
 }

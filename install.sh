@@ -4,7 +4,7 @@
 #
 # Flags:
 #   --quiet       shell service: restore armed wiring; no package installs
-#   --with-root   one-time: symlink /root/.config GTK/Qt dirs to yours
+#   --with-root   one-time: symlink /root/.config GTK dirs to yours
 #                 (sudo on a TTY — arm-all / interactive; pkexec otherwise)
 #   --with-sudoers  alias for --with-root (old name)
 #   --no-pkgs     skip package installs
@@ -62,14 +62,13 @@ elevate() {
 repair_root_owned_gtk() {
   local -a owned=()
   local p
-  for p in "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0" \
-           "$HOME/.config/qt6ct" "$HOME/.config/qt5ct"; do
+  for p in "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"; do
     [[ -e $p ]] || continue
     [[ -O $p ]] && continue
     owned+=("$p")
   done
   ((${#owned[@]})) || return 0
-  warn "reclaiming root-owned GTK/Qt config dirs from a bad prior root-link: ${owned[*]}"
+  warn "reclaiming root-owned GTK config dirs from a bad prior root-link: ${owned[*]}"
   elevate chown -R "$USER:" "${owned[@]}" \
     || warn "could not chown ${owned[*]} — apply may fail until fixed"
 }
@@ -138,8 +137,9 @@ chmod 755 "$here/bin/chroma-apply" "$here/bin/chroma-sync-root" \
 # when the active gtk-theme is adw-gtk3 / adw-gtk3-dark. Without it, Chroma still
 # writes CSS, but classic GTK3 chrome often stays beige (Accord-like). Not Pillow —
 # Chroma has no Appearance carousel to warm (silent theme-set sync instead).
-# Deliberately NOT qt6ct: Omarchy defaults to QT_QPA_PLATFORMTHEME=gtk3 so Qt
-# inherits the GTK palette. Forcing qt6ct changed Quickshell icon lookup.
+# Deliberately NOT qt6ct: Omarchy 4.6 ships qtengine and sets
+# QT_QPA_PLATFORMTHEME=qtengine itself. Chroma is GTK-only; forcing qt6ct or the
+# old gtk3 platform theme would fight the shell's Qt theming.
 #
 # Packages need sudo. Shared python-pillow claimed under a flock so parallel
 # install.sh runs do not each race a Pillow pull. Scan pacman -Q first.
@@ -345,5 +345,5 @@ if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
 fi
 
-note "done — Qt stays on Omarchy's gtk3 platform theme; GTK is fully chroma's"
+note "done — Qt stays on Omarchy's qtengine platform theme; GTK is fully chroma's"
 exit 0

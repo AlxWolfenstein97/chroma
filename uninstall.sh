@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full clean-slate: revert GTK/Qt CSS + gsettings, remove theme-set hook,
+# Full clean-slate: revert GTK CSS + gsettings, remove theme-set hook,
 # hypr leftovers, root symlinks, state. Root teardown + optional adw-gtk drop
 # in this TTY (or best-effort on --yes). Prompts stay in this TTY.
 set -euo pipefail
@@ -92,7 +92,7 @@ if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin disable "$plugin_id" >/dev/null 2>&1 || true
 fi
 
-# Revert managed CSS / gsettings / qt env first (no sudo).
+# Revert managed CSS / gsettings / a legacy Chroma-owned qt env first (no sudo).
 if [[ -x $here/bin/chroma-apply ]]; then
   "$here/bin/chroma-apply" --revert || warn "revert reported an error"
 fi
@@ -171,7 +171,7 @@ fi
 rm -f /etc/sudoers.d/chroma-sync-root
 marker='"$state"'/root-linked
 rm -f "$marker"
-for d in '"$HOME"'/.config/gtk-3.0 '"$HOME"'/.config/gtk-4.0 '"$HOME"'/.config/qt6ct '"$HOME"'/.config/qt5ct; do
+for d in '"$HOME"'/.config/gtk-3.0 '"$HOME"'/.config/gtk-4.0; do
   [[ -e $d ]] || continue
   chown -R '"$USER"': "$d" 2>/dev/null || true
 done'

@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-TARGETS = ("gtk-3.0", "gtk-4.0", "qt6ct", "qt5ct")
+TARGETS = ("gtk-3.0", "gtk-4.0")
 
 
 def invoking_user() -> tuple[str, Path, int, int]:
@@ -79,7 +79,7 @@ def main() -> int:
             continue
 
         if dest.exists() and not dest.is_symlink():
-            # Never rmtree root GTK/Qt dirs — a re-run can wipe configs written
+            # Never rmtree root GTK dirs — a re-run can wipe configs written
             # after the first link. Prefer a unique backup when the canonical
             # .chroma-prelink slot is already taken.
             backup = dest.with_name(dest.name + ".chroma-prelink")
@@ -133,7 +133,7 @@ def main() -> int:
     ensure_user_dir(state, uid, gid)
     marker = state / "root-linked"
     marker.write_text(
-        "symlinks /root/.config/{gtk-3.0,gtk-4.0,qt6ct,qt5ct} and "
+        "symlinks /root/.config/{gtk-3.0,gtk-4.0} and "
         f"/root/.local/share/themes → {home}/…\n",
         encoding="utf-8",
     )

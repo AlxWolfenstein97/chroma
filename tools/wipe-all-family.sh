@@ -2,11 +2,11 @@
 # True one-shot OUT for the AlxWolfenstein97 Appearance/Chroma extender family.
 # Each uninstall.sh --yes is a full single-plugin wipe:
 #   • menus/hooks/state + privileged paint (Limine / VT / FONT / chroma root /
-#     OmaTTY DRM udev / OmaCursor SDDM)
+#     OmaCursor SDDM)
 #   • best-effort pkg drop only for packages that install recorded pulling
 #   • omarchy plugin remove
 #
-# No final shared-dep sweep — pre-existing pillow/numpy/adw/terminus stay unless
+# No final shared-dep sweep — pre-existing pillow/numpy/adw stay unless
 # a plugin's ledger says it pulled them.
 #
 #   ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/wipe-all-family.sh
@@ -24,7 +24,7 @@ base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
 # Hint uninstall scripts to prefer inline privileged resets (belt + suspenders
 # with --yes). Chroma last so this tree is not deleted mid-loop.
 export STYLE_EXTENDERS_ONESHOT=1
-plugins=(omacursor omaobs omahud omaboot omavt omatty chroma)
+plugins=(omacursor omaobs omahud omaboot omavt chroma)
 
 fail=0
 for p in "${plugins[@]}"; do

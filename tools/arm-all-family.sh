@@ -3,7 +3,7 @@
 # already installed (you pick plugins yourself with `plugin add`):
 #   1. collect missing deps once → omarchy pkg add
 #   2. arm theme-set (--yes)
-#   3. chroma --with-root, omacursor --with-sddm, omatty --with-drm-reapply
+#   3. chroma --with-root, omacursor --with-sddm
 #
 # Privileged steps use sudo on a TTY (may ask a few passwords). GTK / Appearance /
 # cursors still arm if a root/SDDM step is declined.
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
-plugins=(chroma omacursor omaobs omahud omaboot omavt omatty)
+plugins=(chroma omacursor omaobs omahud omaboot omavt)
 
 # plugin → packages that install.sh may pull
 declare -A pkgs_for=(
@@ -26,7 +26,6 @@ declare -A pkgs_for=(
   [omahud]="python-pillow"
   [omaboot]="python-pillow"
   [omavt]="python-pillow"
-  [omatty]="python-pillow terminus-font"
 )
 
 installed=()
@@ -92,7 +91,6 @@ for p in "${installed[@]}"; do
   case $p in
     chroma) args+=(--with-root) ;;
     omacursor) args+=(--with-sddm) ;;
-    omatty) args+=(--with-drm-reapply) ;;
   esac
   printf 'arm-all-family: %s %s\n' "$p" "${args[*]}"
   if ! "$inst" "${args[@]}"; then

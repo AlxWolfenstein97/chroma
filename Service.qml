@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Chroma service: keeps GTK/Qt in step with Omarchy.
+// Chroma service: keeps GTK in step with Omarchy; Qt belongs to qtengine.
 // Generation lives in bin/chroma-apply; the theme-set.d hook runs it on every
 // switch. This service only (re)installs wiring once at shell start — it does
 // *not* probe+reapply on a timer (that fought the hook and made boots/theme

@@ -1,32 +1,34 @@
 # Chroma
 
 **Omarchy themes your terminal, editor, and shell. Chroma is the big
-one-sweep: it paints the GTK and Qt *pipelines* most desktop apps already
-use, so dozens of programs pick up the active theme without an Appearance picker
-or a per-app skin.**
+one-sweep: it paints the GTK *pipeline* most desktop apps already use, so
+dozens of programs pick up the active theme without an Appearance picker or a
+per-app skin. Qt is Omarchy's qtengine, not Chroma's.**
 
-![Chroma on Hackerman — Files, Papers, BleachBit, and qBittorrent wearing the theme](preview.png)
+![Chroma on Hackerman — Files, Papers, and BleachBit wearing the theme](preview.png)
 
 Stock Omarchy flips Nautilus, BleachBit, Papers and friends between light and
 dark Adwaita. That is all they ever get: the same default gray in every theme.
 Your desktop wears Hackerman neon; your file manager wears beige.
 
 Chroma closes that gap. Enable it once and every `omarchy theme set` paints
-GTK3, GTK4 / libadwaita, and Qt (via Omarchy's stock `QT_QPA_PLATFORMTHEME=gtk3`)
-with the active theme's real colors — background, foreground, accent,
-destructive / success / warning — light and dark alike.
+GTK3 and GTK4 / libadwaita with the active theme's real colors — background,
+foreground, accent, destructive / success / warning — light and dark alike.
+Qt apps are already covered by Omarchy 4.6's `qtengine`
+(`QT_QPA_PLATFORMTHEME=qtengine`), so Chroma deliberately stays out of the Qt
+pipeline instead of forcing the old `gtk3` platform theme or writing qt6ct
+files.
 
-GTK3 and Qt repaint **live**: Chroma writes a generated theme next to
-`adw-gtk3` and rotates between two copies on each palette change, so open
-windows follow without a relaunch. Two things still need a relaunch: GTK4 /
-libadwaita, which reads user CSS once per process, and libhandy-based GTK3
-apps such as GNOME Disks after a switch to a dark theme (see
-[Limits](#limits-honestly)).
+GTK3 repaints **live**: Chroma writes a generated theme next to `adw-gtk3` and
+rotates between two copies on each palette change, so open windows follow
+without a relaunch. Two things still need a relaunch: GTK4 / libadwaita, which
+reads user CSS once per process, and libhandy-based GTK3 apps such as GNOME
+Disks after a switch to a dark theme (see [Limits](#limits-honestly)).
 
-No Appearance carousel. You are not picking between “GTK” and “Qt” like they were
-themes — you are feeding color data into the two toolkits almost every
-non-Electron Linux GUI shares. One hook, every `colors.toml` Omarchy knows
-about (stock, user forks, third-party installs). That is the whole point.
+No Appearance carousel. You are feeding color data into the GTK toolkit that
+most non-Electron Linux GUIs share; Omarchy's qtengine handles the Qt half. One
+hook, every `colors.toml` Omarchy knows about (stock, user forks, third-party
+installs). That is the whole point.
 
 ## Why this exists (and where it stops)
 
@@ -40,19 +42,19 @@ The [plugin marketplace](https://plugins.omarchy.org/) feels a bit like a game w
 
 These plugins push [DHH](https://dhh.dk/) / Omarchy’s color-coordinated desktop as far as it can **reasonably** go. Limitations are documented on purpose. If upstream never wants them as official defaults because of those trade-offs, that is fine — they stay optional. I change themes roughly every three weeks to every three months; for that cadence the restart quirks are cheap. Themes keep working without any of this. Authors can stick to the snappier stock pipeline. End users pick the extenders they want. The inch-a-lada is optional; making the system feel like *yours* is the point.
 
-Sibling Appearance plugins ([OmaOBS](https://github.com/AlxWolfenstein97/omaobs), [OmaCursor](https://github.com/AlxWolfenstein97/omacursor), [OmaBoot](https://github.com/AlxWolfenstein97/omaboot), [OmaVT](https://github.com/AlxWolfenstein97/omavt), [OmaTTY](https://github.com/AlxWolfenstein97/omatty), [OmaHud](https://github.com/AlxWolfenstein97/omahud)) target one surface each and ship an Appearance carousel so you can preview the same palette (or font / HUD tint) across every installed theme faster than flipping by hand. Those pickers draw PNG mockups with **Pillow** (`python-pillow`) — their installers pull that package *before* warming tiles. Chroma is different: it is the broad toolkit sweep, so silent `theme-set` sync is the right UX — **no carousel to warm**, and **no Pillow**. [OmaMenu](https://github.com/AlxWolfenstein97/omamenu) is the same story (shell/Quickshell only). None of these plugins require each other; together they cover a lot.
+Sibling Appearance plugins ([OmaOBS](https://github.com/AlxWolfenstein97/omaobs), [OmaCursor](https://github.com/AlxWolfenstein97/omacursor), [OmaBoot](https://github.com/AlxWolfenstein97/omaboot), [OmaVT](https://github.com/AlxWolfenstein97/omavt), [OmaHud](https://github.com/AlxWolfenstein97/omahud)) target one surface each and ship an Appearance carousel so you can preview the same palette (or font / HUD tint) across every installed theme faster than flipping by hand. Those pickers draw PNG mockups with **Pillow** (`python-pillow`) — their installers pull that package *before* warming tiles. Chroma is different: it is the broad toolkit sweep, so silent `theme-set` sync is the right UX — **no carousel to warm**, and **no Pillow**. [OmaMenu](https://github.com/AlxWolfenstein97/omamenu) is the same story (shell/Quickshell only). None of these plugins require each other; together they cover a lot.
 
 Theme authors are free to mention these as extenders in their repos — or not. Grab whatever theme you like; the plugins still apply.
 
-### Why GTK & Qt (pipelines, not apps)
+### Why GTK (a pipeline, not apps)
 
-Most “apps” on a Linux desktop are not custom paint engines. They speak **GTK** or **Qt**. Recolor those pipelines and you recolor Nautilus, Papers, BleachBit, File Roller, qBittorrent, qpwgraph, and a long tail of friends in one shot — without asking each upstream for a theme file.
+Most “apps” on a Linux desktop are not custom paint engines. They speak **GTK** or **Qt**. Chroma recolors the GTK pipeline — Nautilus, Papers, BleachBit, File Roller, and a long tail of friends in one shot — without asking each upstream for a theme file. Qt is not abandoned: Omarchy 4.6's qtengine already drives QApplication colors from the same `colors.toml`, and Chroma leaves that pipeline to it.
 
 That is the opposite of shipping a skin for OBS (where a real theme format exists — see OmaOBS) or patching Chromium / Steam / a website. Those either have no stable color contract, own their own UI chrome, or update on someone else’s schedule. Fighting that is a cat-and-mouse game with people who never asked for your patches; asking strangers to install your fork of Chromium or Steam is weirder still. Websites are worse: content CSS is not your desktop.
 
 **Hard stop:** if something cannot wear *any* installed Omarchy theme from `colors.toml` alone after a full restart — without binary forks, per-site CSS farms, or chasing remote content — Chroma (and this family of plugins) will not pretend it can. Leftovers that feel half-assed if forced: the open web, Steam Library / friends / settings, WhatsApp / Voice web UIs, LibreOffice document paper, mpv OSC, Goverlay chrome, one-off custom button skins. Unthemed beats fake.
 
-Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK `@define-color` bridge on Omarchy. Chroma keeps that core idea, hooks it straight into `theme-set.d` for an instant apply, prefers `adw-gtk3` when installed so GTK3 actually consumes the palette, and optionally themes root GUIs (`sudo` / `pkexec` BleachBit) with a one-time symlink — without forcing `qt6ct` or fighting Omarchy's Qt defaults.
+Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK `@define-color` bridge on Omarchy. Chroma keeps that core idea, hooks it straight into `theme-set.d` for an instant apply, prefers `adw-gtk3` when installed so GTK3 actually consumes the palette, and optionally themes root GUIs (`sudo` / `pkexec` BleachBit) with a one-time symlink — and leaves Qt to Omarchy's qtengine.
 
 ## What you get
 
@@ -65,10 +67,10 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
   themes alternates names so GTK3 re-reads its CSS and repaints open windows.
   libhandy apps (GNOME Disks) follow light switches but pin on any switch to
   dark; see [Limits](#limits-honestly).
-- **Qt 5 / Qt 6 — live** — stays on Omarchy's `QT_QPA_PLATFORMTHEME=gtk3`, so
-  Qt inherits the GTK3 palette Chroma just wrote. Qt's gtk3 platform theme
-  re-reads the palette when the theme name changes. No qt6ct, no Kvantum, no
-  shell-side icon side effects.
+- **Qt 5 / Qt 6 — Omarchy's qtengine** — Chroma does not touch the Qt
+  pipeline. Omarchy 4.6 sets `QT_QPA_PLATFORMTHEME=qtengine` and regenerates
+  `~/.local/state/omarchy/current/theme/qtengine.colors` on every switch, so
+  Qt follows the theme without qt6ct, Kvantum, or a Chroma env override.
 - **Chromium-family chrome — already Omarchy's job** — `omarchy-theme-set-browser`
   writes the theme's `chromium.theme` background into
   `BrowserThemeColor` + `BrowserColorScheme: device` under
@@ -83,8 +85,7 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
   directions when Chroma changes `color-scheme`, with no restart. Omarchy
   already syncs Obsidian and VS Code theme files on its own; Chroma adds the
   GTK/portal layer, not another app theme. Apps that paint their own chrome,
-  or hardcode a theme on first run, stay their own. (There is no “Qt Electron”;
-  the Qt bridge only covers real Qt apps.)
+  or hardcode a theme on first run, stay their own.
 - **Root apps (optional)** — one-time `/root/.config/gtk-*` and
   `/root/.local/share/themes` → your dirs, so `sudo bleachbit` / pkexec GUIs
   launch with the active palette. A root window does not share your session
@@ -99,7 +100,7 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
 |---------|------------------------|--------------------|
 | GTK3 apps (user, non-libhandy) | **live** | wrapper theme name flips a → b |
 | GTK3 + libhandy (GNOME Disks) | light: live; dark: restart | libhandy pins the theme to Adwaita when Omarchy writes `Adwaita-dark` |
-| Qt 5 / Qt 6 apps (user) | **live** | gtk3 platform theme re-reads named colors |
+| Qt 5 / Qt 6 apps (user) | Omarchy qtengine | not Chroma; `qtengine.colors` follows the theme |
 | Electron `nativeTheme` / `matchMedia` | **live** | portal `org.freedesktop.appearance color-scheme` |
 | GTK4 / libadwaita apps | restart | `~/.config/gtk-4.0/gtk.css` is read once per process |
 | Chromium-family browser chrome | Omarchy refresh | `BrowserThemeColor` policy; not Chroma |
@@ -186,7 +187,7 @@ omarchy plugin enable io.github.alxwolfenstein97.chroma
 
 | Package | Why |
 |---------|-----|
-| `adw-gtk-theme` | Chroma copies `adw-gtk3` / `adw-gtk3-dark` into a generated wrapper theme. Without it the wrapper falls back to stock Adwaita, whose GTK3 CSS uses literal colors — Qt still recolors via `lookup_color`, but classic GTK3 chrome stays beige. |
+| `adw-gtk-theme` | Chroma copies `adw-gtk3` / `adw-gtk3-dark` into a generated wrapper theme. Without it the wrapper falls back to stock Adwaita, whose GTK3 CSS uses literal colors, so classic GTK3 chrome stays beige. |
 
 `omarchy pkg add` needs sudo. Interactive `install.sh` asks in that TTY.
 Shell-service `--quiet` never re-pulls `adw-gtk-theme` — that path only
@@ -196,7 +197,7 @@ If the package is missing after a wipe: `omarchy pkg add adw-gtk-theme` then
 `omarchy theme refresh` (or re-run `install.sh` without `--quiet`).
 
 Nothing else. No Pillow — Chroma has no Appearance carousel. The Extender siblings
-(OmaCursor / OmaOBS / OmaBoot / OmaVT / OmaTTY / OmaHud) pull `python-pillow` for their
+(OmaCursor / OmaOBS / OmaBoot / OmaVT / OmaHud) pull `python-pillow` for their
 mockups; that is a separate dep family.
 
 ## How it works
@@ -210,9 +211,9 @@ mockups; that is a separate dep family.
    `Adwaita` / `Adwaita-dark` earlier in the same switch (before any
    `theme-set.d` hook); Chroma replaces that with the wrapper name.
 3. On a palette change it writes the **inactive** wrapper suffix and then
-   switches the theme name. GTK3 re-reads its stylesheet, and Qt's gtk3
-   platform theme re-reads named colors — both repaint live. An unchanged
-   palette reuses the active wrapper and writes nothing.
+   switches the theme name. GTK3 re-reads its stylesheet, so open windows
+   repaint live. An unchanged palette reuses the active wrapper and writes
+   nothing.
 4. A small shell **service** runs `install.sh --quiet` once at shell start
    through `bin/chroma-boot-install` (restores the theme-set hook if already
    armed; skips package installs — deps are interactive / `arm-all` /
@@ -254,7 +255,7 @@ Idempotent: unchanged themes write nothing (byte-compared before write).
 
 **Optional ( `--with-root` )**
 
-- Symlinks `/root/.config/{gtk-3.0,gtk-4.0,qt6ct,qt5ct}` and
+- Symlinks `/root/.config/{gtk-3.0,gtk-4.0}` and
   `/root/.local/share/themes` → your matching dirs.
 - On a TTY (arm-all / interactive / wipe), elevation uses `sudo` so the
   password lands in the same terminal; `pkexec` is only the non-TTY fallback.
@@ -265,16 +266,18 @@ Idempotent: unchanged themes write nothing (byte-compared before write).
 
 - `--no-gtk-wrapper` (one run) or `CHROMA_NO_GTK_WRAPPER=1` (persistent —
   export it before the theme-set hook runs) writes user CSS in
-  `~/.config/gtk-3.0/gtk.css` instead. That path is restart-only for GTK3 and
-  Qt; nothing else changes.
+  `~/.config/gtk-3.0/gtk.css` instead. That path is restart-only for GTK3;
+  nothing else changes.
 
 **Does not**
 
 - Touch icon or cursor themes.
-- Force `QT_QPA_PLATFORMTHEME` away from Omarchy's `gtk3`.
+- Touch `QT_QPA_PLATFORMTHEME` — Omarchy's qtengine owns Qt, and Chroma never
+  forces `gtk3`, qt5ct, or qt6ct.
 - Delete an unmarked `~/.config/environment.d/99-chroma-qt.conf` — apply and
-  revert remove only files carrying the `Managed by Chroma` marker (or an
-  empty Chroma-unique stub), matching the installer/uninstaller ownership rule.
+  revert remove only a legacy Chroma-owned file carrying the
+  `Managed by Chroma` marker (or an empty Chroma-unique stub), matching the
+  installer/uninstaller ownership rule. No new Qt env file is written.
 - Network. Ever.
 - Kill any app that owns a visible window.
 - Theme the open web, Steam chrome, or any app that ignores platform colors.
@@ -295,9 +298,9 @@ Idempotent: unchanged themes write nothing (byte-compared before write).
 
 ## Limits, honestly
 
-Most GTK3 and Qt apps now follow a theme switch **live** — Chroma swaps the
-active theme name instead of only rewriting user CSS. What still lags is
-documented below; we never kill a window that is in use to force a repaint.
+Most GTK3 apps now follow a theme switch **live** — Chroma swaps the active
+theme name instead of only rewriting user CSS. What still lags is documented
+below; we never kill a window that is in use to force a repaint.
 
 - **GTK4 / libadwaita** — reads `~/.config/gtk-4.0/gtk.css` once per process.
   Nautilus, Papers, Calendar, Text Editor, Loupe and friends need a restart
@@ -320,15 +323,15 @@ documented below; we never kill a window that is in use to force a repaint.
   the pin, but it leaves Chroma's palette
   in `~/.config/gtk-3.0/gtk.css`, already loaded by the process, so the window
   keeps its previous palette instead of dropping to Adwaita — at the cost of
-  losing live GTK3 and Qt updates for every app. That is why the wrapper stays
-  the default: relaunching one libhandy window beats losing live Qt and GTK3
+  losing live GTK3 updates for every app. That is why the wrapper stays
+  the default: relaunching one libhandy window beats losing live GTK3
   updates everywhere else.
 - **GTK3** — live when `adw-gtk-theme` is installed. Without it the generated
-  theme is built on stock Adwaita, whose CSS uses literal colors: Qt still
-  recolors, but classic GTK3 chrome stays beige until you install
-  `adw-gtk-theme` and re-apply.
-- **Qt** — live with `QT_QPA_PLATFORMTHEME=gtk3` (Omarchy's default). If you
-  force qt6ct/Kvantum yourself, Chroma no longer guarantees the bridge.
+  theme is built on stock Adwaita, whose CSS uses literal colors, so classic
+  GTK3 chrome stays beige until you install `adw-gtk-theme` and re-apply.
+- **Qt** — not Chroma's surface. Omarchy 4.6's qtengine reads
+  `qtengine.colors` from the active theme; forcing qt6ct, Kvantum, or the old
+  `gtk3` platform theme would fight it, so Chroma does none of those.
 - **Root GUIs** (`sudo bleachbit`, pkexec) — themed from the shared root links,
   but restart-only in practice: a root process launched from your session still
   reads its own settings, so an already-open root window keeps the old palette.
@@ -338,9 +341,9 @@ documented below; we never kill a window that is in use to force a repaint.
   live portal `prefers-color-scheme`. Electron follows the same portal signal
   for `nativeTheme` / `matchMedia` and uses GTK for native dialogs, but its own
   web chrome may not. Obsidian's onboarding, for example, hardcodes its dark
-  body. There is no Qt-based Electron toolkit to target.
+  body.
 - **Apps with their own skins** (OBS themes, Steam, some Electron) ignore
-  platform GTK/Qt colors. Use a dedicated extender (OmaOBS, Omacord, …) or leave them — do not expect Chroma to invent a contract
+  platform GTK colors. Use a dedicated extender (OmaOBS, Omacord, …) or leave them — do not expect Chroma to invent a contract
   that is not there.
 - **LibreOffice** themes chrome via GTK; some notebook/brand strips stay LO's
   own blue. Document background is a LO setting (“use printer metrics” /
@@ -385,7 +388,6 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
   [OmaCursor](https://github.com/AlxWolfenstein97/omacursor),
   [OmaBoot](https://github.com/AlxWolfenstein97/omaboot),
   [OmaVT](https://github.com/AlxWolfenstein97/omavt),
-  [OmaTTY](https://github.com/AlxWolfenstein97/omatty),
   [OmaHud](https://github.com/AlxWolfenstein97/omahud).
 - Browser side: **[OmaWeb](https://github.com/AlxWolfenstein97/omaweb)** —
   reshapes the official Catppuccin userstyles bundle to the active
@@ -401,7 +403,7 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
   windows, screenshots, …). Helped build and iterate the preview here:
   `omarchy plugin add https://github.com/btsouth/omarchy-omcp --enable`
 - [Omarchy](https://omarchy.org/) — theme pipeline, `theme-set` hooks, and
-  the `gtk3` Qt platform theme this plugin deliberately stays aligned with.
+  the qtengine Qt theme this plugin deliberately leaves alone.
 
 ## License
 
