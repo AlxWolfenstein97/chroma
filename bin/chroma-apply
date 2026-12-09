@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import time
 import tomllib
 from pathlib import Path
 
@@ -68,7 +69,6 @@ STATE_DIR = _env_path("CHROMA_STATE_DIR", _state_default())
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 THEMES_DIR = _env_path("CHROMA_THEMES_DIR", DATA_HOME / "themes")
 ROOT_STAGE = _env_path("CHROMA_ROOT_STAGE", DATA_HOME / "chroma/root-sync")
-PROC_ROOT = _env_path("CHROMA_PROC_ROOT", Path("/proc"))
 WINDOWED_JSON = os.environ.get("CHROMA_WINDOWED_JSON")
 STATE_FILE = STATE_DIR / "state.json"
 NO_GSETTINGS = os.environ.get("CHROMA_NO_GSETTINGS") == "1"
@@ -1057,37 +1057,6 @@ def windowed_pids():
     return None if clients is None else {c["pid"] for c in clients}
 
 
-# libhandy's HdyStyleManager strips "-dark" from the system theme name and
-# installs the remainder as an application-level gtk-theme-name. Omarchy writes
-# Adwaita-dark before theme-set.d hooks run, so any open libhandy window is
-# pinned to stock Adwaita after a switch to a dark theme. GTK3 then ignores
-# Chroma's wrapper for that process until the app is relaunched.
-LIBHANDY_LABELS = {
-    "org.gnome.DiskUtility": "Disks",
-    "org.gnome.Evince": "Document Viewer",
-}
-
-
-def libhandy_apps() -> list[str]:
-    names = set()
-    for client in windowed_apps() or []:
-        try:
-            maps = (PROC_ROOT / str(client.get("pid")) / "maps").read_text(
-                encoding="utf-8", errors="replace"
-            )
-        except OSError:
-            continue
-        if "libhandy-1.so" not in maps:
-            continue
-        label = str(client.get("class") or "").strip()
-        label = LIBHANDY_LABELS.get(label, label)
-        if not label:
-            label = str(client.get("title") or client.get("pid")).strip()
-        if label:
-            names.add(label)
-    return sorted(names)
-
-
 def running_pids(name: str) -> list[int]:
     try:
         out = subprocess.run(
@@ -1466,6 +1435,14 @@ def main():
             # then swap the theme name so GTK3 re-reads the palette.
             ok1 = gsettings_set("color-scheme", scheme)
             ok2 = gsettings_set("gtk-theme", gtk3_ini_theme)
+            if ok2 and current_theme != gtk3_ini_theme:
+                # A theme-name swap repaints plain GTK3, but libhandy apps
+                # (GNOME Disks) drop to stock Adwaita on it. They only re-read
+                # their style on a color-scheme change, so flip it once.
+                # Verified live on 4.6: Disks and BleachBit both follow.
+                gsettings_set("color-scheme", "default")
+                time.sleep(0.15)
+                ok1 = gsettings_set("color-scheme", scheme)
         else:
             # Theme-name bounce forces some GTK3 consumers to reload.
             bounce = gtk_theme + "-chroma-bounce"
@@ -1503,8 +1480,6 @@ def main():
     if not args.no_restart and changed:
         restarted, pending = restart_apps(kill_portal=not wrapper_mode)
 
-    # A switch *to* dark is what triggers the libhandy pin, even dark -> dark.
-    libhandy = libhandy_apps() if wrapper_mode and p["mode"] == "dark" else []
 
     wrapper_path = (THEMES_DIR / wrapper_name) if wrapper_name else None
     staged = stage_root(
@@ -1573,7 +1548,6 @@ def main():
         "restarts": {
             "restarted": restarted,
             "pending": pending,
-            "libhandy": libhandy,
         },
         "root": {"status": root_status, "staged": staged, "stage": str(ROOT_STAGE)},
     }
@@ -1595,10 +1569,6 @@ def main():
         bits.append("restarted " + ",".join(restarted))
     if pending:
         bits.append("pending " + ",".join(pending))
-    if libhandy:
-        bits.append(
-            "relaunch " + ", ".join(libhandy) + " (libhandy pinned to Adwaita)"
-        )
     print(", ".join(bits))
     return 0
 

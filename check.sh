@@ -60,20 +60,6 @@ gtk-font-name=Original 10
 EOF
 done
 
-# A window-manager snapshot plus a fake /proc lets the libhandy hint be tested
-# hermetically: only processes whose maps mention libhandy are reported.
-mkdir -p "$tmp/proc/9001" "$tmp/proc/9002"
-printf '/usr/lib/libhandy-1.so.0\n' >"$tmp/proc/9001/maps"
-printf '/usr/lib/libgtk-3.so.0\n' >"$tmp/proc/9002/maps"
-cat >"$tmp/clients.json" <<'EOF'
-[
-  {"pid": 9001, "class": "org.gnome.DiskUtility", "title": "Disks"},
-  {"pid": 9002, "class": "org.gnome.Nautilus", "title": "Files"}
-]
-EOF
-export CHROMA_PROC_ROOT="$tmp/proc"
-export CHROMA_WINDOWED_JSON="$tmp/clients.json"
-
 # A user-written environment.d override must survive apply/revert. Only files
 # carrying Chroma's ownership marker (or an empty Chroma-unique stub) are ours.
 mkdir -p "$tmp/environment.d"
@@ -98,15 +84,6 @@ for d in gtk4 gtk3; do
     && pass "$d settings.ini carries marker" \
     || bad "$d settings.ini missing marker"
 done
-
-# A switch to dark pins open libhandy windows to stock Adwaita; name them so
-# the user knows what to relaunch. Non-libhandy windows must stay quiet.
-echo "$out" | grep -q 'relaunch Disks (libhandy pinned to Adwaita)' \
-  && pass "dark switch reports libhandy relaunch" \
-  || bad "dark switch reports libhandy relaunch ($out)"
-echo "$out" | grep -q 'Nautilus' \
-  && bad "non-libhandy window reported" \
-  || pass "non-libhandy window not reported"
 
 grep -q 'accent_bg_color #ff3d9a' "$tmp/gtk4/gtk.css" && pass "gtk4 accent" || bad "gtk4 accent"
 
@@ -182,18 +159,6 @@ out=$("$here/bin/chroma-apply" --no-restart --no-root --no-gtk-wrapper)
 grep -q 'chroma:managed' "$tmp/gtk3/gtk.css" 2>/dev/null && pass "legacy css escape hatch" || bad "legacy css escape hatch"
 grep -q "gtk-theme-name=$base" "$tmp/gtk3/settings.ini" \
   && pass "legacy css uses base theme" || bad "legacy css uses base theme ($base)"
-echo "$out" | grep -q 'relaunch ' \
-  && bad "legacy css mode reports libhandy relaunch" \
-  || pass "legacy css mode does not report libhandy relaunch"
-
-# A switch to a light theme makes libhandy reset its pin instead of setting it,
-# so those windows recover live and no relaunch hint is needed.
-sed -i 's/mode = "dark"/mode = "light"/' "$tmp/theme/colors.toml"
-out=$("$here/bin/chroma-apply" --no-restart --no-root)
-echo "$out" | grep -q 'relaunch ' \
-  && bad "light switch reports libhandy relaunch" \
-  || pass "light switch does not report libhandy relaunch"
-sed -i 's/mode = "light"/mode = "dark"/' "$tmp/theme/colors.toml"
 
 # Revert restores the base theme before deleting generated wrappers.
 # It must also respect environment.d ownership.
@@ -244,21 +209,20 @@ shopt -u nullglob
 ((${#leftovers[@]} == 0)) && pass "revert removes wrappers" || bad "revert leaves wrappers: ${leftovers[*]}"
 [[ ! -e $tmp/stage ]] && pass "revert clears root stage" || bad "revert leaves root stage"
 
-# Success stays quiet, but the hook keeps the full run and surfaces the one
-# actionable libhandy line on stderr for `omarchy theme set` to show.
+# Success stays quiet on stderr, and the hook keeps the full run in last-run.
 hookplugin="$tmp/hookplugin"
 hookstate="$tmp/hookstate"
 mkdir -p "$hookplugin/bin"
 cp "$here/bin/chroma-bounded-run" "$hookplugin/bin/"
 cat >"$hookplugin/bin/chroma-apply" <<'PY'
-print("chroma: Fixture (dark), relaunch Disks (libhandy pinned to Adwaita)")
+print("chroma: Fixture (dark), gtk4 updated")
 PY
 hook_err=$(CHROMA_PLUGIN_DIR="$hookplugin" XDG_STATE_HOME="$hookstate" \
   bash "$here/omarchy/theme-set-hook" 2>&1 >/dev/null)
-[[ $hook_err == *"chroma: relaunch Disks (libhandy pinned to Adwaita)"* ]] \
-  && pass "hook surfaces libhandy hint on stderr" \
-  || bad "hook surfaces libhandy hint on stderr ($hook_err)"
-grep -q 'relaunch Disks' "$hookstate/omarchy/chroma/last-run" 2>/dev/null \
+[[ -z $hook_err ]] \
+  && pass "hook stays quiet on success" \
+  || bad "hook stays quiet on success ($hook_err)"
+grep -q 'gtk4 updated' "$hookstate/omarchy/chroma/last-run" 2>/dev/null \
   && pass "hook keeps full run in last-run" \
   || bad "hook keeps full run in last-run"
 [[ ! -e $hookstate/omarchy/chroma/last-hook-error ]] \

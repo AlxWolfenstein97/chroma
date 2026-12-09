@@ -7,7 +7,7 @@ per-app skin. Qt is Omarchy's qtengine, not Chroma's.**
 
 ![Chroma on Hackerman — Files, Papers, and BleachBit wearing the theme](preview.png)
 
-Stock Omarchy flips Nautilus, BleachBit, Papers and friends between light and
+Stock Omarchy flips Papers, GNOME Disks, BleachBit and friends between light and
 dark Adwaita. That is all they ever get: the same default gray in every theme.
 Your desktop wears Hackerman neon; your file manager wears beige.
 
@@ -21,9 +21,14 @@ files.
 
 GTK3 repaints **live**: Chroma writes a generated theme next to `adw-gtk3` and
 rotates between two copies on each palette change, so open windows follow
-without a relaunch. Two things still need a relaunch: GTK4 / libadwaita, which
-reads user CSS once per process, and libhandy-based GTK3 apps such as GNOME
-Disks after a switch to a dark theme (see [Limits](#limits-honestly)).
+without a relaunch, libhandy apps such as GNOME Disks included. GTK4 /
+libadwaita still needs a relaunch: it reads user CSS once per process (see
+[Limits](#limits-honestly)).
+
+Omarchy 4.6 moved its own apps to Qt (Folio replaced Nautilus), and those
+follow the theme through Omarchy's qtengine without Chroma. Chroma covers the
+GTK apps that are left: Papers, GNOME Disks, BleachBit, and anything GTK you
+install yourself.
 
 No Appearance carousel. You are feeding color data into the GTK toolkit that
 most non-Electron Linux GUIs share; Omarchy's qtengine handles the Qt half. One
@@ -48,7 +53,7 @@ Theme authors are free to mention these as extenders in their repos — or not. 
 
 ### Why GTK (a pipeline, not apps)
 
-Most “apps” on a Linux desktop are not custom paint engines. They speak **GTK** or **Qt**. Chroma recolors the GTK pipeline — Nautilus, Papers, BleachBit, File Roller, and a long tail of friends in one shot — without asking each upstream for a theme file. Qt is not abandoned: Omarchy 4.6's qtengine already drives QApplication colors from the same `colors.toml`, and Chroma leaves that pipeline to it.
+Most “apps” on a Linux desktop are not custom paint engines. They speak **GTK** or **Qt**. Chroma recolors the GTK pipeline — Papers, Disks, BleachBit, File Roller, and a long tail of friends in one shot — without asking each upstream for a theme file. Qt is not abandoned: Omarchy 4.6's qtengine already drives QApplication colors from the same `colors.toml`, and Chroma leaves that pipeline to it.
 
 That is the opposite of shipping a skin for OBS (where a real theme format exists — see OmaOBS) or patching Chromium / Steam / a website. Those either have no stable color contract, own their own UI chrome, or update on someone else’s schedule. Fighting that is a cat-and-mouse game with people who never asked for your patches; asking strangers to install your fork of Chromium or Steam is weirder still. Websites are worse: content CSS is not your desktop.
 
@@ -58,15 +63,15 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
 
 ## What you get
 
-- **GTK4 / libadwaita** — Nautilus, Papers, Calendar, Text Editor, Loupe, …
+- **GTK4 / libadwaita** — Papers, Calendar, Text Editor, Loupe, …
   via `~/.config/gtk-4.0/gtk.css` (the only user lever libadwaita honors).
   Restart-only.
 - **GTK3 — live** — a generated theme under
   `~/.local/share/themes/<base>-chroma-{a,b}` copies `adw-gtk3` (or stock
   Adwaita when the package is missing) and appends Chroma's palette. Switching
   themes alternates names so GTK3 re-reads its CSS and repaints open windows.
-  libhandy apps (GNOME Disks) follow light switches but pin on any switch to
-  dark; see [Limits](#limits-honestly).
+  libhandy apps (GNOME Disks) follow too: after the swap Chroma flips the
+  GNOME color scheme once, which is the only signal libhandy re-reads.
 - **Qt 5 / Qt 6 — Omarchy's qtengine** — Chroma does not touch the Qt
   pipeline. Omarchy 4.6 sets `QT_QPA_PLATFORMTHEME=qtengine` and regenerates
   `~/.local/state/omarchy/current/theme/qtengine.colors` on every switch, so
@@ -99,7 +104,7 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
 | Surface | On `omarchy theme set` | What makes it move |
 |---------|------------------------|--------------------|
 | GTK3 apps (user, non-libhandy) | **live** | wrapper theme name flips a → b |
-| GTK3 + libhandy (GNOME Disks) | light: live; dark: restart | libhandy pins the theme to Adwaita when Omarchy writes `Adwaita-dark` |
+| GTK3 + libhandy (GNOME Disks) | **live** | wrapper swap, then one `color-scheme` flip |
 | Qt 5 / Qt 6 apps (user) | Omarchy qtengine | not Chroma; `qtengine.colors` follows the theme |
 | Electron `nativeTheme` / `matchMedia` | **live** | portal `org.freedesktop.appearance color-scheme` |
 | GTK4 / libadwaita apps | restart | `~/.config/gtk-4.0/gtk.css` is read once per process |
@@ -298,34 +303,20 @@ Idempotent: unchanged themes write nothing (byte-compared before write).
 
 ## Limits, honestly
 
-Most GTK3 apps now follow a theme switch **live** — Chroma swaps the active
+GTK3 apps, libhandy ones included, follow a theme switch **live** — Chroma swaps the active
 theme name instead of only rewriting user CSS. What still lags is documented
 below; we never kill a window that is in use to force a repaint.
 
 - **GTK4 / libadwaita** — reads `~/.config/gtk-4.0/gtk.css` once per process.
-  Nautilus, Papers, Calendar, Text Editor, Loupe and friends need a restart
+  Papers, Calendar, Text Editor, Loupe and friends need a restart
   after a switch. This is the one remaining restart-only toolkit.
-- **GTK3 apps built on libhandy** — GNOME Disks and Document Viewer are the
-  common ones. Light switches keep following live, but **any** switch to a dark
-  theme pins the open window to stock Adwaita until you relaunch it. This even
-  happens on dark → dark: `omarchy-theme-set-gnome` writes
-  `gtk-theme=Adwaita-dark` before user `theme-set` hooks run; libhandy's
-  `HdyStyleManager` sees the `-dark` name, strips it, installs `Adwaita` as an
-  *application* setting, and GTK3 then ignores every later session theme change
-  for that process. Light switches write plain `Adwaita`, which libhandy resets
-  instead of pinning, so those recover live. This is a libhandy + GTK3 behavior
-  triggered by Omarchy's ordering, not by wrapper rotation. Chroma names the
-  affected windows (`relaunch Disks (libhandy pinned to Adwaita)`), the
-  theme-set hook echoes that line, and the full run stays in
-  `~/.local/state/omarchy/chroma/last-run`. The hook bounds that apply run
-  with a deadline, owned-descendant cleanup and a 64 KiB tail, so a stalled or
-  noisy helper cannot hold up the theme switch. `--no-gtk-wrapper` does not avoid
-  the pin, but it leaves Chroma's palette
-  in `~/.config/gtk-3.0/gtk.css`, already loaded by the process, so the window
-  keeps its previous palette instead of dropping to Adwaita — at the cost of
-  losing live GTK3 updates for every app. That is why the wrapper stays
-  the default: relaunching one libhandy window beats losing live GTK3
-  updates everywhere else.
+- **GTK3 apps built on libhandy** (GNOME Disks, Document Viewer) — Omarchy
+  writes `gtk-theme=Adwaita-dark` before user hooks run, and libhandy pins an
+  open window to stock Adwaita when it sees that. Chroma undoes it live: after
+  the wrapper swap it flips `color-scheme` to `default` and back, the one
+  change libhandy re-reads. Verified on 4.6 with Disks and BleachBit open
+  across dark → dark, dark → light and light → dark switches. The flip only
+  happens when the palette actually changed.
 - **GTK3** — live when `adw-gtk-theme` is installed. Without it the generated
   theme is built on stock Adwaita, whose CSS uses literal colors, so classic
   GTK3 chrome stays beige until you install `adw-gtk-theme` and re-apply.
