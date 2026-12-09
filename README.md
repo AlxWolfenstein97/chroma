@@ -279,17 +279,6 @@ Idempotent: unchanged themes write nothing (byte-compared before write).
 - Kill any app that owns a visible window.
 - Theme the open web, Steam chrome, or any app that ignores platform colors.
 
-## Fresh VM smoke test
-
-```sh
-omarchy plugin add https://github.com/AlxWolfenstein97/chroma.git --enable
-# No Appearance carousel — theme-set hook sweeps GTK/Qt/icons on every Omarchy theme flip
-# Pick a loud theme; confirm apps follow (adw-gtk via install.sh / arm-all if missing)
-# plugin add alone + reboot → quiet restores wiring only; run install.sh / arm-all for deps/hooks
-# ./uninstall.sh --yes → full teardown (same as family wipe for this plugin)
-# Interactive ./uninstall.sh → TTY: root teardown + optional adw-gtk drop
-```
-
 ## Disable vs remove
 
 | Action | What happens |
