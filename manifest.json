@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.chroma",
   "name": "Chroma",
-  "version": "1.3.16",
+  "version": "1.3.17",
   "author": "AlxWolfenstein97",
   "license": "MIT",
   "description": "GTK apps follow the active Omarchy theme: GTK3 live, GTK4/libadwaita live too with SaneAspect's optional gtk4-live-css.",

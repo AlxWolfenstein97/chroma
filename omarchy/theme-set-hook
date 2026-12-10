@@ -1,4 +1,5 @@
 #!/bin/bash
+# chroma:managed-hook v1 — Chroma owns this file and may replace it.
 # chroma theme-set hook — run by omarchy at the end of every theme switch.
 # Quiet and non-fatal: never abort the theme switch.
 

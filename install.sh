@@ -113,7 +113,16 @@ mkdir -p "$hooks" "$state"
 # Existing hook/menu from older installs grandfather into armed-*.
 arm_theme_hook=0
 arm_style_menu=0
-[[ -f $hooks/chroma ]] && arm_theme_hook=1
+# A theme-set hook is ours only when it carries our marker (or the signature of
+# a pre-marker release). Same-named files from other projects are left alone.
+hook_is_ours() {
+  local f="$1"
+  [[ -f $f ]] || return 1
+  grep -qF 'chroma:managed-hook' "$f" 2>/dev/null && return 0
+  grep -qE 'CHROMA_PLUGIN_DIR|chroma-apply' "$f" 2>/dev/null
+}
+
+hook_is_ours "$hooks/chroma" && arm_theme_hook=1
 (( with_theme_hook || arm_all )) && arm_theme_hook=1
 [[ -f $state/armed-theme-hook ]] && arm_theme_hook=1
 [[ -f $state/armed-style-menu ]] && arm_style_menu=1
@@ -236,10 +245,16 @@ fi
 
 # --------------------------------------------------------------- theme hook
 if (( arm_theme_hook )); then
+  if [[ -f $hooks/chroma ]] && ! hook_is_ours "$hooks/chroma"; then
+    backup="$hooks/chroma.pre-chroma.$(date +%Y%m%d%H%M%S)"
+    cp -p "$hooks/chroma" "$backup"
+    note "backed up foreign hook → $backup"
+  fi
   install -m 755 "$here/omarchy/theme-set-hook" "$hooks/chroma"
   note "hook: $hooks/chroma"
 else
-  rm -f "$hooks/chroma"
+  # Disarmed: drop our old hook, but never delete a file someone else wrote.
+  if hook_is_ours "$hooks/chroma"; then rm -f "$hooks/chroma"; fi
   note "theme-set hook skipped — run: $here/tools/install-theme-hook.sh"
 fi
 

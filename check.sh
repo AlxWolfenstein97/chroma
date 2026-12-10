@@ -636,6 +636,13 @@ out=$("$here/bin/chroma-apply" --no-restart --no-root)
 if [[ $out == *"(live)"* ]]; then pass "gtk4 reported live with gtk4-live-css"; else bad "gtk4-live-css not detected: $out"; fi
 rm -rf "$CHROMA_PACMAN_DB/gtk4-live-css-1:4.24.2-1.1"
 
+# Hook ownership: a foreign file named `chroma` must never be replaced or removed
+# as if it were ours.
+[[ $(grep -c 'chroma:managed-hook' "$here/omarchy/theme-set-hook") -eq 1 ]] \
+  && pass "hook ownership marker" || bad "hook ownership marker missing"
+grep -q 'hook_is_ours' "$here/install.sh" "$here/uninstall.sh" \
+  && pass "hook ownership checks wired" || bad "hook ownership checks missing"
+
 if (( fail )); then
   echo "chroma check: FAILED"
   exit 1

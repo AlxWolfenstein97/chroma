@@ -14,6 +14,15 @@ plugin_id="io.github.alxwolfenstein97.chroma"
 state="$HOME/.local/state/omarchy/chroma"
 
 note() { printf 'chroma: %s\n' "$1"; }
+
+# A theme-set hook is ours only when it carries our marker (or the signature of
+# a pre-marker release). Same-named files from other projects are left alone.
+hook_is_ours() {
+  local f="$1"
+  [[ -f $f ]] || return 1
+  grep -qF 'chroma:managed-hook' "$f" 2>/dev/null && return 0
+  grep -qE 'CHROMA_PLUGIN_DIR|chroma-apply' "$f" 2>/dev/null
+}
 warn() { printf 'chroma: %s\n' "$1" >&2; }
 
 # Prefer sudo on a TTY (wipe-all / interactive) so the password lands in the
@@ -97,7 +106,11 @@ if [[ -x $here/bin/chroma-apply ]]; then
   "$here/bin/chroma-apply" --revert || warn "revert reported an error"
 fi
 
-rm -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma"
+if hook_is_ours "$HOME/.config/omarchy/hooks/theme-set.d/chroma"; then
+  rm -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma"
+elif [[ -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma" ]]; then
+  note "keeping $HOME/.config/omarchy/hooks/theme-set.d/chroma (not a Chroma hook)"
+fi
 # Only remove legacy Qt wiring with the exact "Managed by Chroma" marker.
 # Bare "chroma" substring is not ownership (shared qt6ct.desktop especially).
 remove_chroma_legacy() {

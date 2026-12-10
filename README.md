@@ -130,7 +130,9 @@ Other people's plugins that already do the job, gladly:
 
 A hook at `~/.config/omarchy/hooks/theme-set.d/chroma` runs `chroma-apply`
 (with a time limit) at the end of every `omarchy theme set` and
-`omarchy theme refresh`. It reads the active theme's `colors.toml` and writes
+`omarchy theme refresh`. It's marked `# chroma:managed-hook v1`. A same-named
+hook from someone else is backed up to `chroma.pre-chroma.<timestamp>` before
+it's replaced, and left alone on uninstall. It reads the active theme's `colors.toml` and writes
 the files below. An unchanged palette writes nothing: every file is compared
 before it's written.
 
