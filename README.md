@@ -5,7 +5,7 @@ one-sweep: it paints the GTK *pipeline* most desktop apps already use, so
 dozens of programs pick up the active theme without an Appearance picker or a
 per-app skin. Qt is Omarchy's qtengine, not Chroma's.**
 
-![Chroma on Hackerman — Files, Papers, and BleachBit wearing the theme](preview.png)
+![Chroma on Hackerman — Lutris, Disks, Document Viewer and BleachBit wearing the theme](preview.png)
 
 Stock Omarchy flips Papers, GNOME Disks, BleachBit and friends between light and
 dark Adwaita. That is all they ever get: the same default gray in every theme.
@@ -57,9 +57,9 @@ Most “apps” on a Linux desktop are not custom paint engines. They speak **GT
 
 That is the opposite of shipping a skin for OBS (where a real theme format exists — see OmaOBS) or patching Chromium / Steam / a website. Those either have no stable color contract, own their own UI chrome, or update on someone else’s schedule. Fighting that is a cat-and-mouse game with people who never asked for your patches; asking strangers to install your fork of Chromium or Steam is weirder still. Websites are worse: content CSS is not your desktop.
 
-**Hard stop:** if something cannot wear *any* installed Omarchy theme from `colors.toml` alone after a full restart — without binary forks, per-site CSS farms, or chasing remote content — Chroma (and this family of plugins) will not pretend it can. Leftovers that feel half-assed if forced: the open web, Steam Library / friends / settings, WhatsApp / Voice web UIs, LibreOffice document paper, mpv OSC, Goverlay chrome, one-off custom button skins. Unthemed beats fake.
+**Hard stop:** if something cannot wear *any* installed Omarchy theme from `colors.toml` alone after a full restart — without binary forks, per-site CSS farms, or chasing remote content — Chroma (and this family of plugins) will not pretend it can. Leftovers that feel half-assed if forced: the open web, Steam Library / friends / settings, WhatsApp / Voice web UIs, mpv OSC, Goverlay chrome, one-off custom button skins. Unthemed beats fake.
 
-Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK `@define-color` bridge on Omarchy. Chroma keeps that core idea, hooks it straight into `theme-set.d` for an instant apply, prefers `adw-gtk3` when installed so GTK3 actually consumes the palette, and optionally themes root GUIs (`sudo` / `pkexec` BleachBit) with a one-time symlink — and leaves Qt to Omarchy's qtengine.
+Chroma writes the active theme into GTK's named colors from `theme-set.d` for an instant apply, prefers `adw-gtk3` when installed so GTK3 actually consumes the palette, optionally themes root GUIs (`sudo` / `pkexec` BleachBit) with a one-time symlink, and leaves Qt to Omarchy's qtengine.
 
 ## What you get
 
