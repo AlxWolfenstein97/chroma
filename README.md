@@ -57,7 +57,7 @@ Most “apps” on a Linux desktop are not custom paint engines. They speak **GT
 
 That is the opposite of shipping a skin for OBS (where a real theme format exists — see OmaOBS) or patching Chromium / Steam / a website. Those either have no stable color contract, own their own UI chrome, or update on someone else’s schedule. Fighting that is a cat-and-mouse game with people who never asked for your patches; asking strangers to install your fork of Chromium or Steam is weirder still. Websites are worse: content CSS is not your desktop.
 
-**Hard stop:** if something cannot wear *any* installed Omarchy theme from `colors.toml` alone after a full restart — without binary forks, per-site CSS farms, or chasing remote content — Chroma (and this family of plugins) will not pretend it can. Leftovers that feel half-assed if forced: the open web, Steam Library / friends / settings, WhatsApp / Voice web UIs, mpv OSC, Goverlay chrome, one-off custom button skins. Unthemed beats fake.
+**Hard stop:** if something cannot wear *any* installed Omarchy theme from `colors.toml` alone after a full restart — without binary forks, per-site CSS farms, or chasing remote content — Chroma (and this family of plugins) will not pretend it can. Some of what used to sit past this line has found a proper home since: websites through [OmaWeb](https://github.com/AlxWolfenstein97/omaweb) (Catppuccin's userstyles, reshaped per theme), LibreOffice's page through [OmaOffice](https://github.com/AlxWolfenstein97/omaoffice), the Steam client through [Steam Theme Sync](https://github.com/Lik1ch/omarchy-steam-theme-sync), and WhatsApp Web through Omarchy's own extension. What's left would feel half-assed if forced: mpv OSC, Goverlay chrome, one-off custom button skins. Unthemed beats fake.
 
 Chroma writes the active theme into GTK's named colors from `theme-set.d` for an instant apply, prefers `adw-gtk3` when installed so GTK3 actually consumes the palette, optionally themes root GUIs (`sudo` / `pkexec` BleachBit) with a one-time symlink, and leaves Qt to Omarchy's qtengine.
 
@@ -365,11 +365,12 @@ below; we never kill a window that is in use to force a repaint.
   web chrome may not. Obsidian's onboarding, for example, hardcodes its dark
   body.
 - **Apps with their own skins** (OBS themes, Steam, some Electron) ignore
-  platform GTK colors. Use a dedicated extender (OmaOBS, Omacord, …) or leave them — do not expect Chroma to invent a contract
+  platform GTK colors. Use a dedicated extender (OmaOBS, Omacord, Steam Theme Sync, …) or leave them — do not expect Chroma to invent a contract
   that is not there.
 - **LibreOffice** themes chrome via GTK; some notebook/brand strips stay LO's
-  own blue. Document background is a LO setting (“use printer metrics” /
-  white-document prefs), not Chroma.
+  own blue. The page itself (paper, text, links, marks) is LibreOffice's own
+  color scheme: that's [OmaOffice](https://github.com/AlxWolfenstein97/omaoffice)'s
+  job, not Chroma's.
 - **Momentary default theme during a switch** — `omarchy-theme-set-gnome` runs
   before any `theme-set.d` hook and writes `gtk-theme=Adwaita` (light) or
   `Adwaita-dark` (dark). GTK3 apps can paint that default for a moment until
@@ -419,11 +420,12 @@ every push.
   [OmaCursor](https://github.com/AlxWolfenstein97/omacursor),
   [OmaBoot](https://github.com/AlxWolfenstein97/omaboot),
   [OmaVT](https://github.com/AlxWolfenstein97/omavt),
-  [OmaHud](https://github.com/AlxWolfenstein97/omahud).
+  [OmaHud](https://github.com/AlxWolfenstein97/omahud),
+  [OmaOffice](https://github.com/AlxWolfenstein97/omaoffice).
 - Browser side: **[OmaWeb](https://github.com/AlxWolfenstein97/omaweb)** —
-  reshapes the official Catppuccin userstyles bundle to the active
-  `colors.toml` and hands it to Stylus, with an optional Dark Reader export.
-  Manual by design: no Appearance row and no family boom.
+  reshapes the official Catppuccin userstyles bundle to the active theme and
+  paints it with a small extension of its own. Theme switches repaint open
+  tabs live. Not part of the family boom: install steps are on its README.
 - Already solved elsewhere (gladly):
   - **[Omacord](https://github.com/ASwenia/omacord)** — Vesktop / Vencord Discord
     follows Omarchy themes live. No theme carousel / mockup picker: it **syncs**,
