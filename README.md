@@ -88,7 +88,7 @@ you're done.
 
 ## Why these plugins exist (and where they stop)
 
-I spent time on **Archinstall + Hyprland + [Noctalia](https://github.com/noctalia-dev/noctalia-shell) 4.x + Catppuccin** across a whole system. Their theming engine was, and still is, excellent, credit where it's due. Sitting in that setup while Omarchy 3.x still felt thin on theming, I got the itch to theme *everything*. Most of that Noctalia-era work was manual and locked to one palette anyway. When Hypr Lua configs got messy and I didn't want to babysit them, I came back to Omarchy with a bit of restraint: extend what actually accepts color data, leave the rest alone.
+I spent time on **Archinstall + Hyprland + [Noctalia](https://github.com/noctalia-dev/noctalia-shell) 4.x + Catppuccin** across a whole system. Their theming engine was, and still is, excellent, credit where it's due. Sitting in that setup while Omarchy 3.x still felt thin on theming, I got the itch to theme *everything*. Most of that Noctalia-era work was manual and locked to one palette anyway. (Noctalia's own palette came along in the end, as the [Noctalia theme](https://github.com/AlxWolfenstein97/omarchy-noctalia-theme).) When Hypr Lua configs got messy and I didn't want to babysit them, I came back to Omarchy with a bit of restraint: extend what actually accepts color data, leave the rest alone.
 
 What actually tipped me into building these was a theme that already looked *good* on stock Omarchy ([Asphalt Legends](https://github.com/AlxWolfenstein97/omarchy-asphalt-legends-theme) and friends). Fair that Omarchy only goes so far in the core (4.x does a lot more now: the shell, icons, About's glint, Qt). Once a palette sits cleanly there, it's natural to ask how far the same `colors.toml` can ride without turning into a cat-and-mouse fight. So: care, a stop-line, and something that works across **every** installed theme instead of a one-theme manual setup. That last part is a deliberate nudge, for me and anyone else writing themes, to make more of them, because the desktop can follow further without each theme shipping its own private theming engine.
 
@@ -254,7 +254,9 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
 ### Credits
 
 - [Noctalia](https://github.com/noctalia-dev/noctalia-shell): the theming
-  engine that first made "theme the whole machine" feel reachable.
+  engine that first made "theme the whole machine" feel reachable. Its
+  palette is an Omarchy theme now:
+  [omarchy-noctalia-theme](https://github.com/AlxWolfenstein97/omarchy-noctalia-theme).
 - [Accord](https://github.com/vonsensey/accord) by vonsensey: showed Omarchy
   themes can drive libadwaita through user CSS, and set the bar for
   merge-safe managed blocks, readable text on accents, and restarts that
