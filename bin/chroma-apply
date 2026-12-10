@@ -1439,7 +1439,10 @@ def main():
     ) or (wrapper_mode and wrapper_changed)
 
     restarted, pending = ([], [])
-    if not args.no_restart and changed:
+    # With the wrapper (GTK3 live) and gtk4-live-css (GTK4 live), every GTK
+    # process repaints on its own, so there is nothing to restart.
+    all_live = wrapper_mode and gtk4_live()
+    if not args.no_restart and changed and not all_live:
         restarted, pending = restart_apps(kill_portal=not wrapper_mode)
 
 
