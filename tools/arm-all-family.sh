@@ -16,7 +16,7 @@
 set -euo pipefail
 
 base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
-plugins=(chroma omacursor omaobs omahud omaboot omavt)
+plugins=(chroma omacursor omaobs omahud omaboot omavt omaoffice)
 
 # plugin → packages that install.sh may pull
 declare -A pkgs_for=(
@@ -26,6 +26,7 @@ declare -A pkgs_for=(
   [omahud]="python-pillow"
   [omaboot]="python-pillow"
   [omavt]="python-pillow"
+  [omaoffice]="python-pillow"
 )
 
 installed=()

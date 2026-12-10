@@ -24,7 +24,7 @@ base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
 # Hint uninstall scripts to prefer inline privileged resets (belt + suspenders
 # with --yes). Chroma last so this tree is not deleted mid-loop.
 export STYLE_EXTENDERS_ONESHOT=1
-plugins=(omacursor omaobs omahud omaboot omavt chroma)
+plugins=(omacursor omaobs omahud omaboot omavt omaoffice chroma)
 
 fail=0
 for p in "${plugins[@]}"; do
