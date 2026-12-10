@@ -21,9 +21,9 @@ files.  The only Qt work here is pruning a Chroma-owned legacy
 ``environment.d`` override left behind by older versions.
 
 Also sets GNOME color-scheme + gtk-theme (preferring adw-gtk3 when installed),
-and optionally syncs the staged files into /root/.config (and
-/root/.local/share/themes) so pkexec'd GUIs (BleachBit-as-root) pick up the
-same palette.
+and reports whether root GUIs (BleachBit-as-root) share the palette, which
+they do only after the one-time `install.sh --with-root` link. Chroma never
+elevates on its own.
 
 Exit: 0 applied/reverted; 3 nothing applied (bad theme input).
 """
@@ -1197,113 +1197,24 @@ def restart_apps(kill_portal: bool = True):
     return restarted, pending
 
 
-def stage_root(files: dict[str, Path], theme_dir: Path | None = None):
-    """Mirror themed files into a staging tree for chroma-sync-root."""
-    ROOT_STAGE.mkdir(parents=True, exist_ok=True)
-    mirrored = []
-    for rel, src in files.items():
-        if not src.exists():
-            continue
-        dest = ROOT_STAGE / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dest)
-        mirrored.append(rel)
-    if theme_dir is not None and theme_dir.is_dir():
-        rel_base = Path("themes") / theme_dir.name
-        dest_base = ROOT_STAGE / rel_base
-        if dest_base.exists():
-            shutil.rmtree(dest_base)
-        shutil.copytree(theme_dir, dest_base, symlinks=True)
-        for path in sorted(dest_base.rglob("*")):
-            if path.is_file():
-                mirrored.append(str(path.relative_to(ROOT_STAGE)))
-
-    # Only the active palette needs to be staged. Without this the stage grows
-    # one full wrapper copy per theme flip until the user clears it by hand.
-    stage_themes = ROOT_STAGE / "themes"
-    if stage_themes.is_dir():
-        for entry in stage_themes.iterdir():
-            if not entry.is_dir() or not re.search(r"-chroma-[ab]$", entry.name):
-                continue
-            if theme_dir is not None and entry.name == theme_dir.name:
-                continue
-            shutil.rmtree(entry, ignore_errors=True)
-
-    manifest = {
-        "schemaVersion": 1,
-        "generatedAt": int(time.time()),
-        "files": mirrored,
-        "note": "Install sudoers via install.sh, then chroma-sync-root copies these into /root/.config and /root/.local/share",
-    }
-    atomic_write(
-        ROOT_STAGE / "manifest.json",
-        json.dumps(manifest, indent=2) + "\n",
-        enc={"encoding": "utf-8"},
-    )
-    return mirrored
-
-
 def try_sync_root() -> str:
-    """Root theming status.
-
-    Preferred setup is one-time symlinks (`chroma-link-root` via
-    `install.sh --with-root`): /root/.config/gtk-* → the user's, so every
-    apply is visible to pkexec/sudo GUIs with no further elevation.
-
-    Legacy path: passwordless `chroma-sync-root` copy on each change.
-    """
+    """Root theming status. Root GUIs (sudo / pkexec BleachBit) are themed only
+    when you opted in with `install.sh --with-root`, which links
+    /root/.config/gtk-* and /root/.local/share/themes to yours once, so every
+    apply reaches them with no further elevation. Chroma never runs sudo on its
+    own, even where sudo needs no password."""
     if NO_ROOT:
         return "skipped"
-
     linked = STATE_DIR / "root-linked"
-    if linked.exists():
-        try:
-            marker = linked.read_text(encoding="utf-8")
-        except OSError:
-            marker = ""
-        # Older link-root installs lack the themes symlink; root GTK apps
-        # would not find generated wrapper themes. Ask for a one-time re-link.
-        if "themes" in marker:
-            return "linked"
-        return "needs-link"
-
-    sync = Path(__file__).resolve().parent / "chroma-sync-root"
-    if not sync.exists():
-        return "needs-link"
-
-    flag = STATE_DIR / "root-needs-elevation"
-    sudoers = Path("/etc/sudoers.d/chroma-sync-root")
-    if flag.exists() and not sudoers.exists():
-        return "needs-link"
-
+    if not linked.exists():
+        return "not-linked"
     try:
-        can = subprocess.run(
-            ["sudo", "-n", "true"],
-            capture_output=True,
-            timeout=5,
-        )
-        if can.returncode != 0 and not sudoers.exists():
-            STATE_DIR.mkdir(parents=True, exist_ok=True)
-            flag.write_text("run install.sh --with-root\n", encoding="utf-8")
-            return "needs-link"
-    except (OSError, subprocess.TimeoutExpired):
-        return "failed"
-
-    try:
-        probe = subprocess.run(
-            ["sudo", "-n", str(sync)],
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-        if probe.returncode == 0:
-            flag.unlink(missing_ok=True)
-            return "synced"
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        flag.write_text("run install.sh --with-root\n", encoding="utf-8")
-        return "needs-link"
-    except (OSError, subprocess.TimeoutExpired):
-        return "failed"
+        marker = linked.read_text(encoding="utf-8")
+    except OSError:
+        marker = ""
+    # Older link-root installs lack the themes symlink; root GTK apps would not
+    # find generated wrapper themes. Ask for a one-time re-link.
+    return "linked" if "themes" in marker else "needs-link"
 
 
 def do_revert() -> int:
@@ -1350,7 +1261,7 @@ def do_revert() -> int:
         return 0
 
     removed = remove_wrappers()
-    # The stage is generated for chroma-sync-root; a revert should not leave a
+    # Earlier versions staged root copies for a sudo copier; a revert should not leave a
     # full copy of the old palette behind.
     if ROOT_STAGE.is_dir():
         shutil.rmtree(ROOT_STAGE, ignore_errors=True)
@@ -1539,26 +1450,10 @@ def main():
 
 
     wrapper_path = (THEMES_DIR / wrapper_name) if wrapper_name else None
-    staged = stage_root(
-        {
-            "gtk-4.0/gtk.css": GTK4_CSS,
-            "gtk-4.0/settings.ini": GTK4_INI,
-            "gtk-3.0/gtk.css": GTK3_CSS,
-            "gtk-3.0/settings.ini": GTK3_INI,
-        },
-        theme_dir=wrapper_path,
-    )
-    # Only attempt elevation plumbing when something themed changed, or we
-    # have never recorded a root status. Linked setups need no further work.
-    prev_root = (prev or {}).get("root", {}).get("status")
-    if (STATE_DIR / "root-linked").exists():
-        # Cheap re-check: older links lack the themes symlink and report
-        # needs-link without trying to elevate.
-        root_status = try_sync_root()
-    elif changed or prev_root not in ("synced", "needs-link", "needs-elevation", "skipped"):
-        root_status = try_sync_root()
-    else:
-        root_status = prev_root or "skipped"
+    # Earlier versions staged root copies here for a sudo copier; clear leftovers.
+    if ROOT_STAGE.is_dir():
+        shutil.rmtree(ROOT_STAGE, ignore_errors=True)
+    root_status = try_sync_root()
 
     state = {
         "schemaVersion": 1,
@@ -1607,7 +1502,7 @@ def main():
             "restarted": restarted,
             "pending": pending,
         },
-        "root": {"status": root_status, "staged": staged, "stage": str(ROOT_STAGE)},
+        "root": {"status": root_status},
     }
     save_state(state)
 

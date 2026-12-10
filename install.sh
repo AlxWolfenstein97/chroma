@@ -127,7 +127,7 @@ fi
 if (( arm_theme_hook )); then touch "$state/armed-theme-hook"; else rm -f "$state/armed-theme-hook"; fi
 if (( arm_style_menu )); then touch "$state/armed-style-menu"; else rm -f "$state/armed-style-menu"; fi
 
-chmod 755 "$here/bin/chroma-apply" "$here/bin/chroma-sync-root" \
+chmod 755 "$here/bin/chroma-apply" \
   "$here/bin/chroma-link-root" "$here/bin/chroma-boot-install" \
   "$here/bin/chroma-bounded-run" "$here/omarchy/theme-set-hook" \
   2>/dev/null || true

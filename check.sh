@@ -8,7 +8,6 @@ pass() { printf 'ok  %s\n' "$1"; }
 bad()  { printf 'FAIL %s\n' "$1"; fail=1; }
 
 [[ -x $here/bin/chroma-apply ]] || bad "chroma-apply not executable"
-[[ -x $here/bin/chroma-sync-root ]] || bad "chroma-sync-root not executable"
 [[ -x $here/bin/chroma-boot-install ]] || bad "chroma-boot-install not executable"
 [[ -x $here/bin/chroma-bounded-run ]] || bad "chroma-bounded-run not executable"
 [[ -f $here/manifest.json ]] || bad "manifest.json missing"
@@ -121,8 +120,17 @@ else
 fi
 grep -q 'chroma:managed' "$tmp/gtk4/settings.ini" && pass "gtk4 settings.ini" || bad "gtk4 settings.ini"
 [[ -f $tmp/state/state.json ]] && pass "state.json" || bad "state.json"
-[[ -f $tmp/stage/manifest.json ]] && pass "root stage manifest" || bad "root stage manifest"
-[[ -f $tmp/stage/themes/$wrap/gtk-3.0/gtk.css ]] && pass "root stage theme" || bad "root stage theme"
+[[ ! -e $tmp/stage ]] && pass "no root staging" || bad "no root staging"
+
+# Root GUIs are opt-in (install.sh --with-root). Without that link Chroma must
+# not touch root, even where sudo needs no password: a fake sudo that always
+# succeeds must never be called.
+mkdir -p "$tmp/fakebin"
+printf '#!/bin/sh\necho "$@" >>"%s/sudo-calls"\nexit 0\n' "$tmp" >"$tmp/fakebin/sudo"
+chmod +x "$tmp/fakebin/sudo"
+PATH="$tmp/fakebin:$PATH" CHROMA_NO_ROOT=0 "$here/bin/chroma-apply" --no-restart >/dev/null 2>&1
+[[ ! -e $tmp/sudo-calls ]] && pass "no sudo without --with-root" || bad "no sudo without --with-root ($(cat "$tmp/sudo-calls"))"
+grep -q '"status": "not-linked"' "$tmp/state/state.json" && pass "root reported not linked" || bad "root reported not linked"
 
 # Idempotent re-apply (same palette → same wrapper, no rewrite)
 out=$("$here/bin/chroma-apply" --no-restart --no-root)
@@ -150,10 +158,6 @@ else
 fi
 grep -q 'theme_bg_color #0b0620' "$tmp/themes/$newwrap/gtk-3.0/gtk.css" 2>/dev/null \
   && pass "rotated wrapper has new color" || bad "rotated wrapper has new color"
-[[ -f $tmp/stage/themes/$newwrap/gtk-3.0/gtk.css ]] \
-  && pass "root stage follows active wrapper" || bad "root stage follows active wrapper"
-[[ ! -d $tmp/stage/themes/$wrap ]] \
-  && pass "root stage prunes stale wrappers" || bad "root stage prunes stale wrappers"
 
 # Escape hatch keeps the old user-CSS bridge.
 base=${wrap%-chroma-*}
