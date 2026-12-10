@@ -432,8 +432,7 @@ every push.
   - **[Steam Theme Sync](https://github.com/Lik1ch/omarchy-steam-theme-sync)** — the Steam client
     follows Omarchy themes live, so your game library matches the rest of the desktop.
 - [OMCP](https://github.com/btsouth/omarchy-omcp) — MCP desktop bridge (themes,
-  windows, screenshots, …). Helped build and iterate the preview here:
-  `omarchy plugin add https://github.com/btsouth/omarchy-omcp --enable`
+  windows, screenshots, …). Helped build and iterate the preview here.
 - [Omarchy](https://omarchy.org/) — theme pipeline, `theme-set` hooks, and
   the qtengine Qt theme this plugin deliberately leaves alone.
 
