@@ -225,23 +225,17 @@ def load_theme(theme_dir: Path):
 
 def build_palette(t):
     dark = t["mode"] == "dark"
-    if dark:
-        window_bg = t["background"]
-        view_bg = t["dark_background"]
-        headerbar_bg = t["darker_background"]
-        surface_bg = t["lighter_background"]
-        # Nautilus-style places panes sit one step above the file view.
-        # Lift the sidebar a touch toward white so it reads as a separate
-        # surface instead of merging into the content area.
-        sidebar_bg = mix(view_bg, "#ffffff", 0.055)
-    else:
-        window_bg = t["dark_background"]
-        view_bg = t["background"]
-        headerbar_bg = t["darker_background"]
-        surface_bg = t["background"]
-        # Light themes already sit near white; use a faint dark wash so the
-        # sidebar still separates from the file view.
-        sidebar_bg = mix(view_bg, "#000000", 0.045)
+    # Omarchy's own surface layout, from its Qt palette
+    # ($OMARCHY_PATH/default/themed/qtengine.colors.tpl), the same for light
+    # and dark themes: window chrome, header bars, sidebars and dialogs on
+    # dark_background; content (lists, text fields, cards, popovers) on
+    # background. GTK apps then sit beside Omarchy's Qt apps without a
+    # brighter or flipped surface of their own.
+    window_bg = t["dark_background"]
+    view_bg = t["background"]
+    headerbar_bg = t["dark_background"]
+    surface_bg = t["background"]
+    sidebar_bg = window_bg
 
     fg = t["foreground"]
     on_accent, separation = on_color(t["accent"], [t["background"], t["foreground"]])
@@ -320,7 +314,7 @@ def gtk4_defines(p):
         "card_bg_color": p["surface_bg"],
         "card_fg_color": p["fg"],
         "card_shade_color": p["shade"],
-        "dialog_bg_color": p["surface_bg"],
+        "dialog_bg_color": p["window_bg"],
         "dialog_fg_color": p["fg"],
         "popover_bg_color": p["surface_bg"],
         "popover_fg_color": p["fg"],
@@ -385,7 +379,7 @@ def gtk3_defines(p):
         "secondary_sidebar_border_color": p["shade"],
         "card_bg_color": p["surface_bg"],
         "card_fg_color": p["fg"],
-        "dialog_bg_color": p["surface_bg"],
+        "dialog_bg_color": p["window_bg"],
         "dialog_fg_color": p["fg"],
         "popover_bg_color": p["surface_bg"],
         "popover_fg_color": p["fg"],
@@ -416,7 +410,7 @@ def gtk_extra_css(p) -> str:
     shade = suggested_shades(p)
     return f"""
 messagedialog, messagedialog.background {{
-  background-color: {p["surface_bg"]};
+  background-color: {p["window_bg"]};
   color: {p["fg"]};
 }}
 messagedialog label {{ color: {p["fg"]}; }}
@@ -426,7 +420,7 @@ messagedialog button {{
   border: 1px solid {p["border"]};
 }}
 messagedialog button:hover {{ background-color: {p["accent"]}; color: {p["on_accent"]}; }}
-alertdialog.background {{ background-color: {p["surface_bg"]}; color: {p["fg"]}; }}
+alertdialog.background {{ background-color: {p["window_bg"]}; color: {p["fg"]}; }}
 alertdialog .titlebar {{ background-color: {p["headerbar_bg"]}; color: {p["fg"]}; }}
 toast {{ background-color: {p["view_bg"]}; color: {p["fg"]}; }}
 

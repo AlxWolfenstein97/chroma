@@ -100,6 +100,11 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
   a desktop-session concern, not something Chroma changes.
 - **Light and dark** — `color-scheme` and `gtk-theme` stay mode-correct,
   preferring adw-gtk3 over stock Adwaita when available.
+- **Omarchy's surface layout** — the same as Omarchy's own Qt palette
+  (`qtengine.colors.tpl`): window chrome, header bars, sidebars and dialogs on
+  `dark_background`; lists, text fields, cards and popovers on `background`.
+  Light and dark themes alike, so GTK apps sit beside Folio and Omarchy's other
+  Qt apps instead of brightening or flipping surfaces of their own.
 
 What happens on `omarchy theme set`, surface by surface:
 

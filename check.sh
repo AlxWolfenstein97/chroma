@@ -101,22 +101,22 @@ case $wrap in
 esac
 wcss="$tmp/themes/$wrap/gtk-3.0/gtk.css"
 grep -q 'chroma:managed' "$wcss" 2>/dev/null && pass "wrapper carries managed block" || bad "wrapper carries managed block"
-grep -q 'theme_bg_color #0b0618' "$wcss" 2>/dev/null && pass "gtk3 wrapper bg" || bad "gtk3 wrapper bg"
+grep -q 'theme_bg_color #070412' "$wcss" 2>/dev/null && grep -q 'theme_base_color #0b0618' "$wcss" && pass "gtk3 wrapper bg" || bad "gtk3 wrapper bg"
 if [[ -f $tmp/gtk3/gtk.css ]] && grep -q 'chroma:managed' "$tmp/gtk3/gtk.css"; then
   bad "wrapper mode leaves user gtk-3.0/gtk.css alone"
 else
   pass "wrapper mode leaves user gtk-3.0/gtk.css alone"
 fi
 
-# Sidebar/places panes must read as a distinct surface from the file view.
-hex_luma() { local h=${1#\#}; echo $(( (0x${h:0:2} * 299 + 0x${h:2:2} * 587 + 0x${h:4:2} * 114) / 1000 )); }
-view_hex=$(sed -n 's/^@define-color view_bg_color \(#[0-9a-f]*\);/\1/p' "$tmp/gtk4/gtk.css" | head -1)
-side_hex=$(sed -n 's/^@define-color sidebar_bg_color \(#[0-9a-f]*\);/\1/p' "$tmp/gtk4/gtk.css" | head -1)
-if [[ -n $view_hex && -n $side_hex && $view_hex != "$side_hex" ]] \
-  && (( $(hex_luma "$side_hex") > $(hex_luma "$view_hex") )); then
-  pass "sidebar brighter than view"
+# Surfaces follow Omarchy's Qt palette: chrome (window, header bar, sidebar)
+# on dark_background, content (view) on background, light and dark alike.
+define() { sed -n "s/^@define-color $1 \(#[0-9a-f]*\);/\1/p" "$tmp/gtk4/gtk.css" | head -1; }
+win_hex=$(define window_bg_color); view_hex=$(define view_bg_color)
+side_hex=$(define sidebar_bg_color); head_hex=$(define headerbar_bg_color)
+if [[ -n $win_hex && $side_hex == "$win_hex" && $head_hex == "$win_hex" && $view_hex != "$win_hex" ]]; then
+  pass "surfaces follow Omarchy (chrome $win_hex, content $view_hex)"
 else
-  bad "sidebar brighter than view (view=$view_hex sidebar=$side_hex)"
+  bad "surfaces follow Omarchy (window=$win_hex sidebar=$side_hex header=$head_hex view=$view_hex)"
 fi
 grep -q 'chroma:managed' "$tmp/gtk4/settings.ini" && pass "gtk4 settings.ini" || bad "gtk4 settings.ini"
 [[ -f $tmp/state/state.json ]] && pass "state.json" || bad "state.json"
@@ -156,7 +156,7 @@ if [[ $newwrap != "$wrap" ]]; then
 else
   bad "wrapper rotation did not change name ($newwrap)"
 fi
-grep -q 'theme_bg_color #0b0620' "$tmp/themes/$newwrap/gtk-3.0/gtk.css" 2>/dev/null \
+grep -q 'theme_base_color #0b0620' "$tmp/themes/$newwrap/gtk-3.0/gtk.css" 2>/dev/null \
   && pass "rotated wrapper has new color" || bad "rotated wrapper has new color"
 
 # Escape hatch keeps the old user-CSS bridge.
