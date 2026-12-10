@@ -101,15 +101,21 @@ Inspired by [Accord](https://github.com/vonsensey/accord), which proved the GTK 
 - **Light and dark** — `color-scheme` and `gtk-theme` stay mode-correct,
   preferring adw-gtk3 over stock Adwaita when available.
 
-| Surface | On `omarchy theme set` | What makes it move |
-|---------|------------------------|--------------------|
-| GTK3 apps (user, non-libhandy) | **live** | wrapper theme name flips a → b |
-| GTK3 + libhandy (GNOME Disks) | **live** | wrapper swap, then one `color-scheme` flip |
-| Qt 5 / Qt 6 apps (user) | Omarchy qtengine | not Chroma; `qtengine.colors` follows the theme |
-| Electron `nativeTheme` / `matchMedia` | **live** | portal `org.freedesktop.appearance color-scheme` |
-| GTK4 / libadwaita apps | restart | `~/.config/gtk-4.0/gtk.css` is read once per process |
-| Chromium-family browser chrome | Omarchy refresh | `BrowserThemeColor` policy; not Chroma |
-| Root GUI (`sudo` / pkexec) | restart | root links carry the palette; no shared settings bus |
+What happens on `omarchy theme set`, surface by surface:
+
+- GTK3 apps: **live**. The wrapper theme name flips between two copies.
+- GTK3 apps built on libhandy (GNOME Disks): **live**. Wrapper swap, then one
+  `color-scheme` flip.
+- GTK4 / libadwaita apps: **live with gtk4-live-css** (see below), otherwise
+  on the next launch, because stock GTK4 reads `~/.config/gtk-4.0/gtk.css`
+  once per process.
+- Electron `nativeTheme` / `matchMedia`: **live**, through the portal's
+  `color-scheme`.
+- Qt 5 / Qt 6 apps: Omarchy's qtengine, not Chroma.
+- Chromium-family browser chrome: Omarchy's `BrowserThemeColor` policy, not
+  Chroma.
+- Root GUIs (`sudo` / pkexec): on the next launch; a root window does not share
+  your settings bus.
 
 ## Marketplace consent (theme-set hook)
 
@@ -307,9 +313,21 @@ GTK3 apps, libhandy ones included, follow a theme switch **live** — Chroma swa
 theme name instead of only rewriting user CSS. What still lags is documented
 below; we never kill a window that is in use to force a repaint.
 
-- **GTK4 / libadwaita** — reads `~/.config/gtk-4.0/gtk.css` once per process.
-  Papers, Calendar, Text Editor, Loupe and friends need a restart
-  after a switch. This is the one remaining restart-only toolkit.
+- **GTK4 / libadwaita** — stock GTK4 reads `~/.config/gtk-4.0/gtk.css` once
+  per process, so Papers, Calendar, Text Editor, Loupe and friends pick up a
+  switch on their next launch. For live repaints, install
+  [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) by SaneAspect
+  (packaged for Arch by [MainstreamOS](https://github.com/MainstreamOS/gtk4-live-css)):
+  Arch's own gtk4 plus a small patch that watches that file. It replaces the
+  system `gtk4` package, so it is your call, and Chroma never installs it.
+  Chroma needs no setting: it writes the same file, and `chroma-apply` reports
+  `gtk4 … (live)` when the package is present. Verified with Papers: an open
+  window went from Catppuccin to Gruvbox with no restart. To build it from the
+  recipe: install the build tools it lists, run `./build.sh latest` (the
+  `latest` argument matches Arch's current gtk4 so nothing is downgraded), then
+  `sudo pacman -U` the package. To go back: `sudo pacman -S gtk4`. Updates do
+  not touch it, because it has its own package name: rebuild when Arch ships a
+  new gtk4, so it does not fall behind.
 - **GTK3 apps built on libhandy** (GNOME Disks, Document Viewer) — Omarchy
   writes `gtk-theme=Adwaita-dark` before user hooks run, and libhandy pins an
   open window to stock Adwaita when it sees that. Chroma undoes it live: after

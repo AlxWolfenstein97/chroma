@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.chroma",
   "name": "Chroma",
-  "version": "1.3.11",
+  "version": "1.3.12",
   "author": "AlxWolfenstein97",
   "license": "MIT",
   "description": "GTK theming hooked to the Omarchy theme switch. Qt is left to Omarchy's qtengine. Read the git README to arm theme hooks after install.",

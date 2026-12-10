@@ -40,6 +40,8 @@ export CHROMA_GTK4_CSS="$tmp/gtk4/gtk.css"
 export CHROMA_GTK3_CSS="$tmp/gtk3/gtk.css"
 export CHROMA_GTK4_INI="$tmp/gtk4/settings.ini"
 export CHROMA_GTK3_INI="$tmp/gtk3/settings.ini"
+export CHROMA_PACMAN_DB="$tmp/pacman-local"
+mkdir -p "$CHROMA_PACMAN_DB"
 export CHROMA_STATE_DIR="$tmp/state"
 export CHROMA_ROOT_STAGE="$tmp/stage"
 export CHROMA_THEMES_DIR="$tmp/themes"
@@ -591,6 +593,14 @@ if command -v omarchy >/dev/null 2>&1; then
     bad "omarchy plugin validate"
   fi
 fi
+
+# gtk4-live-css detection: reported only when the package is installed.
+out=$("$here/bin/chroma-apply" --no-restart --no-root)
+if [[ $out != *"(live)"* ]]; then pass "gtk4 not reported live on stock gtk4"; else bad "gtk4 reported live without gtk4-live-css"; fi
+mkdir -p "$CHROMA_PACMAN_DB/gtk4-live-css-1:4.24.2-1.1"
+out=$("$here/bin/chroma-apply" --no-restart --no-root)
+if [[ $out == *"(live)"* ]]; then pass "gtk4 reported live with gtk4-live-css"; else bad "gtk4-live-css not detected: $out"; fi
+rm -rf "$CHROMA_PACMAN_DB/gtk4-live-css-1:4.24.2-1.1"
 
 if (( fail )); then
   echo "chroma check: FAILED"

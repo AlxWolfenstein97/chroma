@@ -74,6 +74,18 @@ STATE_FILE = STATE_DIR / "state.json"
 NO_GSETTINGS = os.environ.get("CHROMA_NO_GSETTINGS") == "1"
 NO_ROOT = os.environ.get("CHROMA_NO_ROOT") == "1"
 NO_GTK_WRAPPER = os.environ.get("CHROMA_NO_GTK_WRAPPER") == "1"
+PACMAN_DB = _env_path("CHROMA_PACMAN_DB", Path("/var/lib/pacman/local"))
+
+
+def gtk4_live() -> bool:
+    """True when gtk4-live-css (a gtk4 that re-reads gtk.css on change) is
+    installed. Optional and user-installed; Chroma never installs it."""
+    try:
+        return any(p.name.startswith("gtk4-live-css-") and
+                   not p.name.startswith("gtk4-live-css-debug-")
+                   for p in PACMAN_DB.iterdir())
+    except OSError:
+        return False
 
 WRAPPER_SUFFIXES = ("a", "b")
 WRAPPER_FINGERPRINT = ".chroma-fingerprint"
@@ -1543,6 +1555,7 @@ def main():
             "status": wrapper_status,
             "path": str(wrapper_path) if wrapper_path else None,
         },
+        "gtk4_live": gtk4_live(),
         "qt": {"owned_by": "omarchy/qtengine", "legacy_env": qt_env},
         "gsettings": gsettings,
         "restarts": {
@@ -1555,7 +1568,7 @@ def main():
 
     bits = [
         f"chroma: {theme_name} ({p['mode']})",
-        f"gtk4 {s4}",
+        f"gtk4 {s4}" + (" (live)" if state["gtk4_live"] else ""),
     ]
     if wrapper_mode:
         bits.append(f"gtk3 wrapper {wrapper_name} {wrapper_status}")
