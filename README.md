@@ -320,19 +320,12 @@ below; we never kill a window that is in use to force a repaint.
 
 - **GTK4 / libadwaita** — stock GTK4 reads `~/.config/gtk-4.0/gtk.css` once
   per process, so Papers, Calendar, Text Editor, Loupe and friends pick up a
-  switch on their next launch. For live repaints, install
-  [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) by SaneAspect
-  (packaged for Arch by [MainstreamOS](https://github.com/MainstreamOS/gtk4-live-css)):
-  Arch's own gtk4 plus a small patch that watches that file. It replaces the
-  system `gtk4` package, so it is your call, and Chroma never installs it.
-  Chroma needs no setting: it writes the same file, and `chroma-apply` reports
-  `gtk4 … (live)` when the package is present. Verified with Papers: an open
-  window went from Catppuccin to Gruvbox with no restart. To build it from the
-  recipe: install the build tools it lists, run `./build.sh latest` (the
-  `latest` argument matches Arch's current gtk4 so nothing is downgraded), then
-  `sudo pacman -U` the package. To go back: `sudo pacman -S gtk4`. Updates do
-  not touch it, because it has its own package name: rebuild when Arch ships a
-  new gtk4, so it does not fall behind.
+  switch on their next launch. For live repaints, see SaneAspect's
+  [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css), a gtk4 that
+  re-reads that file when it changes; follow its own instructions. Chroma never
+  installs it and needs no setting: it writes the same file either way.
+  `chroma-apply` reports `gtk4 … (live)` when the package is present, and then
+  skips restarting background GTK apps, because nothing needs it.
 - **GTK3 apps built on libhandy** (GNOME Disks, Document Viewer) — Omarchy
   writes `gtk-theme=Adwaita-dark` before user hooks run, and libhandy pins an
   open window to stock Adwaita when it sees that. Chroma undoes it live: after
