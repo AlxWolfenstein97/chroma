@@ -117,6 +117,14 @@ What happens on `omarchy theme set`, surface by surface:
 - Root GUIs (`sudo` / pkexec): on the next launch; a root window does not share
   your settings bus.
 
+Omarchy's window modes (Appearance → Windows) work on top of this. In
+Transparent, the default, and in Opaque, Chroma's GTK apps are solid. In
+Glassy, every window fades to 75% with a blur behind it, and Omarchy adds its
+own `glass.css` import to `~/.config/gtk-4.0/gtk.css`. Chroma's block and
+Omarchy's block live side by side in that file: theme switches and
+`--revert` touch only Chroma's. Checked on Papers (GTK4) and BleachBit (GTK3):
+both read as frosted glass with clear text, like Omarchy's own apps.
+
 ## Marketplace consent (theme-set hook)
 
 Installing the plugin only drops the code. The theme-set hook edits your

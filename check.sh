@@ -594,6 +594,22 @@ if command -v omarchy >/dev/null 2>&1; then
   fi
 fi
 
+# Omarchy's Glassy windows mode appends its own marked @import block to the
+# same gtk-4.0/gtk.css. Apply and revert must leave it exactly as it is.
+"$here/bin/chroma-apply" --no-restart --no-root >/dev/null
+glass_block=$'/* omarchy-glass begin */\n@import url("file:///usr/share/omarchy/default/gtk/glass.css");\n/* omarchy-glass end */'
+printf '%s\n' "$glass_block" >>"$CHROMA_GTK4_CSS"
+"$here/bin/chroma-apply" --no-restart --no-root >/dev/null
+grep -qF 'omarchy-glass begin' "$CHROMA_GTK4_CSS" && grep -qF 'default/gtk/glass.css' "$CHROMA_GTK4_CSS" \
+  && pass "apply keeps Omarchy's glass block" || bad "apply dropped Omarchy's glass block"
+"$here/bin/chroma-apply" --revert >/dev/null
+if [[ "$(cat "$CHROMA_GTK4_CSS")" == *"$glass_block"* ]] && ! grep -q 'chroma:managed' "$CHROMA_GTK4_CSS"; then
+  pass "revert removes only Chroma's block, glass block intact"
+else
+  bad "revert damaged Omarchy's glass block"
+fi
+"$here/bin/chroma-apply" --no-restart --no-root >/dev/null
+
 # gtk4-live-css detection: reported only when the package is installed.
 out=$("$here/bin/chroma-apply" --no-restart --no-root)
 if [[ $out != *"(live)"* ]]; then pass "gtk4 not reported live on stock gtk4"; else bad "gtk4 reported live without gtk4-live-css"; fi
