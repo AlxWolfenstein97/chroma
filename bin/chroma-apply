@@ -401,8 +401,19 @@ def gtk3_defines(p):
     }
 
 
+def suggested_shades(p) -> dict[str, str]:
+    """Suggested-action button fills for normal / hover / pressed.
+
+    adw-gtk3 always lightens these toward white, which works against white
+    text on a dark accent; shade toward whichever end raises contrast."""
+    toward = "#ffffff" if luma(p["on_accent"]) < 128 else "#000000"
+    return {state: mix(p["accent"], toward, t)
+            for state, t in (("normal", 0.1), ("hover", 0.15), ("pressed", 0.3))}
+
+
 def gtk_extra_css(p) -> str:
     """Structural polish for dialogs / sidebars that ignore named colors."""
+    shade = suggested_shades(p)
     return f"""
 messagedialog, messagedialog.background {{
   background-color: {p["surface_bg"]};
@@ -418,6 +429,15 @@ messagedialog button:hover {{ background-color: {p["accent"]}; color: {p["on_acc
 alertdialog.background {{ background-color: {p["surface_bg"]}; color: {p["fg"]}; }}
 alertdialog .titlebar {{ background-color: {p["headerbar_bg"]}; color: {p["fg"]}; }}
 toast {{ background-color: {p["view_bg"]}; color: {p["fg"]}; }}
+
+/* adw-gtk3 hardcodes white text on suggested-action buttons (Print, Save,
+   OK), unreadable on a light accent such as Catppuccin blue. Use the accent's
+   own ink and shades that keep it readable. .flat keeps accent-colored text. */
+button.suggested-action {{ color: {p["on_accent"]}; background-color: {shade["normal"]}; }}
+button.suggested-action:hover {{ color: {p["on_accent"]}; background-color: {shade["hover"]}; }}
+button.suggested-action:active, button.suggested-action:checked {{
+  color: {p["on_accent"]}; background-color: {shade["pressed"]};
+}}
 
 /* GTK3 sidebars (Lutris, portal file chooser placessidebar) */
 .sidebar, stacksidebar.sidebar, placessidebar {{
