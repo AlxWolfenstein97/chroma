@@ -594,6 +594,20 @@ if command -v omarchy >/dev/null 2>&1; then
   fi
 fi
 
+# Readability across every stock theme (shape check; no Catppuccin GTK port to
+# compare against). Uses the real Omarchy themes, not the fixture.
+real_themes="${CHROMA_REAL_OMARCHY:-/usr/share/omarchy}/themes"
+if [[ -d $real_themes ]]; then
+  if out=$(python3 "$here/tests/contrast.py" "$here/bin/chroma-apply" "$real_themes" 2>&1); then
+    pass "every stock theme keeps GTK text readable ($(grep -c '^ok' <<<"$out") themes, 4.5:1)"
+  else
+    grep '^FAIL' <<<"$out" || printf '%s\n' "$out" | tail -5
+    bad "GTK text contrast"
+  fi
+else
+  printf 'skip GTK text contrast (no Omarchy themes at %s)\n' "$real_themes"
+fi
+
 # Omarchy's Glassy windows mode appends its own marked @import block to the
 # same gtk-4.0/gtk.css. Apply and revert must leave it exactly as it is.
 "$here/bin/chroma-apply" --no-restart --no-root >/dev/null

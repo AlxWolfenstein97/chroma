@@ -392,6 +392,15 @@ like, reboot once, profit. Live sync is for people who enjoy the carousel.
 bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
 ```
 
+`tests/contrast.py` checks every stock Omarchy theme: text on the window, list,
+header bar, sidebar, card, dialog and popover, and the label on accent,
+destructive, success, warning and error buttons must all reach 4.5:1 (WCAG AA).
+Labels use the theme's own background or foreground, whichever reads better;
+only when neither reaches 4.5:1 do they fall back to black or white, as stock
+libadwaita does. Catppuccin's GTK port is archived and was a full theme fork,
+so there is no color-for-color reference to compare against. CI runs it on
+every push.
+
 ## Credits
 
 - [Noctalia](https://github.com/noctalia-dev/noctalia-shell) — the theming
