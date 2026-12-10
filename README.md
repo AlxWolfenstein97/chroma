@@ -428,11 +428,9 @@ every push.
   - **[Omacord](https://github.com/ASwenia/omacord)** — Vesktop / Vencord Discord
     follows Omarchy themes live. No theme carousel / mockup picker: it **syncs**,
     and that’s the right call. Chat mockups are content-shaped anyway — you
-    censor half the shot and still aren’t showing a true layout:  
-    `omarchy plugin add https://github.com/ASwenia/omacord --enable`
+    censor half the shot and still aren’t showing a true layout.
   - **[Steam Theme Sync](https://github.com/Lik1ch/omarchy-steam-theme-sync)** — the Steam client
-    follows Omarchy themes live:  
-    `omarchy plugin add https://github.com/Lik1ch/omarchy-steam-theme-sync --enable`
+    follows Omarchy themes live, so your game library matches the rest of the desktop.
 - [OMCP](https://github.com/btsouth/omarchy-omcp) — MCP desktop bridge (themes,
   windows, screenshots, …). Helped build and iterate the preview here:
   `omarchy plugin add https://github.com/btsouth/omarchy-omcp --enable`
