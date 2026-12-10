@@ -102,6 +102,28 @@ These plugins push Omarchy's color-matched desktop as far as it can **reasonably
 
 Theme authors are free to mention these plugins in their repos, or not. Any theme works with them.
 
+## The Extenders menu
+
+Six of the plugins add an entry under **Appearance > Extenders**, each a
+picker with one picture per theme. They keep this order, whichever you
+install:
+
+1. **Boot Menu** ([OmaBoot](https://github.com/AlxWolfenstein97/omaboot)),
+   for machines that start with Limine.
+2. **Console** ([OmaVT](https://github.com/AlxWolfenstein97/omavt)).
+3. **OBS Studio** ([OmaOBS](https://github.com/AlxWolfenstein97/omaobs)).
+4. **Office** ([OmaOffice](https://github.com/AlxWolfenstein97/omaoffice)).
+5. **Game Overlay** ([OmaHud](https://github.com/AlxWolfenstein97/omahud)).
+6. **Pointer** ([OmaCursor](https://github.com/AlxWolfenstein97/omacursor)).
+
+Why that order: the first two are downstairs, in the order you meet them when
+the machine starts: the boot menu, then the text console. The rest are on the
+desktop, by how often people open the app: OBS, then LibreOffice, then games.
+The pointer comes last: on Omarchy you mostly drive things from the keyboard,
+so you seldom look at it, but when you do it should look right.
+
+Chroma and OmaWeb have no entry: they simply follow every theme switch.
+
 ## Siblings
 
 Chroma covers GTK as a whole. The others each cover one app, with an
