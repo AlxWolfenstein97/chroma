@@ -106,6 +106,17 @@ if hook_is_ours "$HOME/.config/omarchy/hooks/theme-set.d/chroma"; then
 elif [[ -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma" ]]; then
   note "keeping $HOME/.config/omarchy/hooks/theme-set.d/chroma (not a Chroma hook)"
 fi
+# gtk4-live-css that Chroma rebuilds: put stock gtk4 back, or a channel's next
+# gtk4 would leave a stale one blocking updates.
+gtk4_hook="$HOME/.config/omarchy/hooks/post-update.d/chroma-gtk4-live"
+if [[ -f $gtk4_hook ]] && grep -q 'chroma-gtk4-live' "$gtk4_hook"; then
+  if [[ -t 0 ]] && "$here/bin/chroma-gtk4-live" off; then
+    :
+  else
+    rm -f "$gtk4_hook"
+    warn "gtk4-live-css stays installed and won't be rebuilt; run: sudo pacman -S gtk4"
+  fi
+fi
 # Only remove legacy Qt wiring with the exact "Managed by Chroma" marker.
 # Bare "chroma" substring is not ownership (shared qt6ct.desktop especially).
 remove_chroma_legacy() {

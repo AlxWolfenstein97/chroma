@@ -658,6 +658,26 @@ rm -rf "$CHROMA_PACMAN_DB/gtk4-live-css-1:4.24.2-1.1"
 grep -q 'hook_is_ours' "$here/install.sh" "$here/uninstall.sh" \
   && pass "hook ownership checks wired" || bad "hook ownership checks missing"
 
+# chroma-gtk4-live: same root rules; the update hook only acts once it's on,
+# and never asks sudo without a terminal.
+g="$here/bin/chroma-gtk4-live"
+! grep -nE '\bpkexec\b|elevate +(/bin/)?(ba)?sh\b|sudo[^#]*\b(bash|sh) -c|pacman[^#]*-S[a-z]*u' "$g" | grep -v '^[0-9]*:\s*#' | grep -q . \
+  && pass "gtk4-live: no pkexec, no shell to sudo, no -Syu" || bad "gtk4-live: root rule broken"
+out=$(bash -c "$(sed -n '/^elevate() {/,/^}/p' "$g"); elevate true; echo \$?" </dev/null 2>&1)
+[[ $out == 126 ]] && pass "gtk4-live: no terminal, no sudo" || bad "gtk4-live: elevate ran without a terminal ($out)"
+gh="$tmp/gtk4home"; mkdir -p "$gh" "$tmp/gtk4bin"
+printf '#!/bin/sh\necho "$@" >>"%s/gtk4-pacman"\ncase "$1" in -Si) echo "Version         : 1:9.9.9-1";; -Q) echo "gtk4-live-css 1:4.0.0-1";; esac\n' "$tmp" >"$tmp/gtk4bin/pacman"
+printf '#!/bin/sh\necho "$@" >>"%s/gtk4-sudo"\nexit 0\n' "$tmp" >"$tmp/gtk4bin/sudo"
+chmod +x "$tmp/gtk4bin/pacman" "$tmp/gtk4bin/sudo"
+HOME=$gh XDG_CONFIG_HOME=$gh/.config XDG_CACHE_HOME=$gh/.cache PATH="$tmp/gtk4bin:$PATH" "$g" sync </dev/null >/dev/null 2>&1
+v=$(HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" "$g" status | awk '/^channel/ {print $3}')
+[[ $v == 1:9.9.9-1 ]] && pass "gtk4-live: reads the epoch:version" || bad "gtk4-live: channel version read as '$v'"
+[[ ! -e $gh/.cache/chroma && ! -e $tmp/gtk4-sudo ]] && pass "gtk4-live: sync does nothing until it's on" || bad "gtk4-live: sync acted without the hook"
+hk="$gh/.config/omarchy/hooks/post-update.d/chroma-gtk4-live"; mkdir -p "${hk%/*}"
+printf '#!/bin/bash\n"%s" sync\n' "$g" >"$hk"
+HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" bash "$here/uninstall.sh" </dev/null >/dev/null 2>&1
+[[ ! -e $hk && ! -e $tmp/gtk4-sudo ]] && pass "uninstall drops the gtk4 hook, no sudo without a terminal" || bad "uninstall: gtk4 hook left or sudo asked"
+
 if (( fail )); then
   echo "chroma check: FAILED"
   exit 1

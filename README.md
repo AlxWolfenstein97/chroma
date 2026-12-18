@@ -54,9 +54,29 @@ up:
 
 Stock GTK4 only reads its colors when an app starts. SaneAspect's
 [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) is a GTK4 that
-notices the change and repaints open windows. Install it by following its own
-instructions. Chroma needs no setting for it: it writes the same file either
-way, and notices it's there.
+notices the change and repaints open windows. Chroma builds it on your
+machine, for the gtk4 your Omarchy channel ships, from a terminal:
+
+```bash
+~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/bin/chroma-gtk4-live on
+```
+
+That's SaneAspect's own build script, pinned to your channel's version. It
+takes a few minutes on all cores (3½ on a 12-thread desktop), and sudo asks
+three times: to add the build tools, to swap in the package, and to remove the
+build tools again. After that, an `omarchy update` that moves gtk4 rebuilds it
+by itself. `chroma-gtk4-live off` goes back to stock gtk4, and so does
+uninstalling Chroma.
+
+Why not SaneAspect's repo? Omarchy's channels are snapshots of Arch, and
+stable trails Arch by a week or two. His packages are built daily against the
+newest Arch, so on stable or rc the next GTK release could need parts your
+channel doesn't have yet. Built here, it always matches what you run. (Adding
+his repo to `/etc/pacman.conf` by hand doesn't last either: Omarchy rewrites
+that file when you switch channels, and blocks `pacman -Syu`.)
+
+If SaneAspect's patch doesn't fit a new GTK yet, the build fails, you keep the
+one you have, and the next update tries again.
 
 ### Windows modes
 

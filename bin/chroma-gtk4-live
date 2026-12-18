@@ -1,0 +1,144 @@
+#!/bin/bash
+# chroma-gtk4-live — SaneAspect's gtk4-live-css (a gtk4 that repaints open
+# windows when the theme changes), built on this machine for exactly the gtk4
+# your Omarchy channel ships, and rebuilt after an update moves it.
+#
+#   chroma-gtk4-live on       build and install it, and add the update hook
+#   chroma-gtk4-live off      back to stock gtk4, hook removed
+#   chroma-gtk4-live rebuild  build and install again, even when current
+#   chroma-gtk4-live status   versions and hook
+#   chroma-gtk4-live sync     what the hook runs: rebuild if the channel moved
+#
+# Why built here: Omarchy's channels are snapshots of Arch (stable trails it by
+# a week or two). A package built against the newest Arch can need newer parts
+# than your channel has. Built here, it matches what you run, on any channel.
+#
+# SaneAspect's build.sh runs as you, unchanged, pinned to the channel's gtk4
+# version; only the debug package and link-time optimization are switched off
+# (they took four fifths of the build time and the package doesn't need them).
+# Root does three single steps, from a terminal: install the build tools,
+# install the package, remove the build tools again.
+set -uo pipefail
+
+sane=https://github.com/saneaspect/gtk4-live-css
+work="${XDG_CACHE_HOME:-$HOME/.cache}/chroma/gtk4-live"
+hook="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/hooks/post-update.d/chroma-gtk4-live"
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+note() { printf 'chroma-gtk4-live: %s\n' "$*"; }
+warn() { printf 'chroma-gtk4-live: %s\n' "$*" >&2; }
+
+# Root, one system command at a time, only from a terminal where sudo can ask.
+elevate() {
+  [[ -t 0 ]] || return 126
+  command -v sudo >/dev/null 2>&1 || return 127
+  command sudo -- "$@"
+}
+
+channel_version() { LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(/^[^:]*: */, ""); print; exit}'; }
+live_version() { pacman -Q gtk4-live-css 2>/dev/null | awk '{print $2}'; }
+
+build() {
+  local ver=$1 tag epoch pkgver pkgrel missing=() deps=() pkg start rc
+  tag=${ver/:/-}
+  epoch=${ver%%:*}; [[ $ver == *:* ]] || epoch=0
+  pkgver=${ver#*:}; pkgver=${pkgver%-*}
+  pkgrel=${ver##*-}
+  mkdir -p "$work" || return 1
+
+  if [[ -d $work/src/.git ]]; then
+    git -C "$work/src" fetch -q origin && git -C "$work/src" reset -q --hard origin/HEAD || return 1
+  else
+    rm -rf "$work/src"
+    git clone -q "$sane" "$work/src" || return 1
+  fi
+  [[ -d $work/src/arch/.git ]] || git clone -q \
+    https://gitlab.archlinux.org/archlinux/packaging/packages/gtk4.git "$work/src/arch" || return 1
+  git -C "$work/src/arch" fetch -q --tags origin || return 1
+  if ! git -C "$work/src/arch" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    warn "Arch has no gtk4 packaging tag $tag (your channel's gtk4 $ver); nothing built"
+    return 1
+  fi
+
+  # build.sh builds the version its PKGBUILD names: name the channel's.
+  sed -i -E "s/^epoch=.*/epoch=$epoch/;s/^pkgver=.*/pkgver=$pkgver/;s/^pkgrel=.*/pkgrel=$pkgrel/" \
+    "$work/src/PKGBUILD"
+
+  # The build tools gtk4 needs that aren't installed yet, from its own recipe.
+  mapfile -t deps < <(git -C "$work/src/arch" show "$tag:PKGBUILD" |
+    sed -n '/^makedepends=(/,/)/p;/^depends=(/,/)/p' |
+    sed -E 's/^[a-z]+=\(//;s/\)//;s/#.*//' | tr -s ' \t' '\n' | tr -d "'\"" | sed -E 's/[<>=].*//' | grep -E '^[a-z0-9@._+-]+$')
+  mapfile -t missing < <(pacman -T -- "${deps[@]}" 2>/dev/null | sed -E 's/[<>=].*//')
+  if (( ${#missing[@]} )); then
+    note "installing ${#missing[@]} build tool(s) for now: ${missing[*]}"
+    elevate pacman -S --needed --asdeps --noconfirm -- "${missing[@]}" || return 1
+  fi
+
+  cp /etc/makepkg.conf "$work/makepkg.conf"
+  printf '\n# chroma-gtk4-live: no debug package, no link-time optimization\nOPTIONS+=(!debug !lto)\n' >>"$work/makepkg.conf"
+  rm -f "$work"/src/gtk4-live-css-*.pkg.tar.zst
+  note "building gtk4-live-css for gtk4 $ver (a few minutes, all cores)"
+  start=$SECONDS
+  (cd "$work/src" && MAKEPKG_CONF="$work/makepkg.conf" ./build.sh) >"$work/build.log" 2>&1
+  rc=$?
+  pkg=$(ls -1 "$work"/src/gtk4-live-css-*.pkg.tar.zst 2>/dev/null | grep -v -- '-debug-' | tail -1)
+  if (( rc == 0 )) && [[ -n $pkg ]]; then
+    note "built in $(( (SECONDS - start) / 60 ))m $(( (SECONDS - start) % 60 ))s"
+    elevate pacman -U --noconfirm --ask=4 -- "$pkg" || rc=1
+  else
+    warn "the build failed (log: $work/build.log); SaneAspect's patch may not fit gtk4 $ver yet"
+    rc=1
+  fi
+
+  if (( ${#missing[@]} )); then
+    note "removing the build tools again"
+    elevate pacman -Rns --noconfirm -- "${missing[@]}" >/dev/null || warn "could not remove: ${missing[*]}"
+  fi
+  rm -rf "$work"/src/arch/src "$work"/src/arch/pkg
+  return $rc
+}
+
+install_hook() {
+  mkdir -p "$(dirname "$hook")" || return 1
+  printf '%s\n' '#!/bin/bash' \
+    '# chroma:managed-hook v1 — rebuild gtk4-live-css when the channel moved gtk4.' \
+    "[[ -x \"$self\" ]] && \"$self\" sync" 'exit 0' >"$hook" && chmod 755 "$hook"
+}
+
+case ${1:-status} in
+  on)
+    ver=$(channel_version)
+    [[ -n $ver ]] || { warn "can't read gtk4's version from pacman"; exit 1; }
+    if [[ $(live_version) != "$ver" ]]; then build "$ver" || exit 1; fi
+    install_hook || exit 1
+    note "on: gtk4-live-css $(live_version); rebuilt after updates that move gtk4"
+    note "restart your GTK4 apps once"
+    ;;
+  rebuild)
+    ver=$(channel_version)
+    [[ -n $ver ]] || { warn "can't read gtk4's version from pacman"; exit 1; }
+    build "$ver" || exit 1
+    note "restart your GTK4 apps once"
+    ;;
+  sync)
+    [[ -f $hook && -n $(live_version) ]] || exit 0
+    ver=$(channel_version)
+    [[ -n $ver && $(live_version) != "$ver" ]] || exit 0
+    note "your channel moved gtk4 to $ver"
+    build "$ver" || { warn "keeping gtk4-live-css $(live_version); 'chroma-gtk4-live off' goes back to stock gtk4"; exit 0; }
+    ;;
+  off)
+    rm -f "$hook"
+    if [[ -n $(live_version) ]]; then
+      elevate pacman -S --noconfirm --ask=4 -- gtk4 || exit 1
+    fi
+    rm -rf "$work"
+    note "off: stock gtk4; restart your GTK4 apps once"
+    ;;
+  status)
+    printf 'channel gtk4:   %s\n' "$(channel_version)"
+    printf 'gtk4-live-css:  %s\n' "$(live_version || true)"
+    printf 'update hook:    %s\n' "$([[ -f $hook ]] && echo on || echo off)"
+    ;;
+  *) echo "usage: chroma-gtk4-live on|off|rebuild|status|sync" >&2; exit 2 ;;
+esac
