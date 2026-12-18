@@ -159,6 +159,7 @@ case ${1:-status} in
     printf 'gtk4-live-css:  %s\n' "$(live_version || true)"
     printf 'update hook:    %s\n' "$([[ -f $hook ]] && echo on || echo off)"
     [[ -f $work/failed ]] && printf 'last failed:    %s (waiting for a new gtk4 or patch)\n' "$(cut -d' ' -f1 "$work/failed")"
+    exit 0
     ;;
   *) echo "usage: chroma-gtk4-live on|off|rebuild|status|sync" >&2; exit 2 ;;
 esac
