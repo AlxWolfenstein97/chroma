@@ -29,8 +29,8 @@ To theme apps you start with `sudo` or `pkexec` too (like
 ```
 
 It's off unless you ask for it, because of what it trades. Root's GTK
-folders become links to yours, so root apps follow every theme switch,
-light and dark, and your own GTK settings (fonts included) with no password
+folders become links to yours, so root apps open in the current theme,
+light or dark, and your own GTK settings (fonts included) with no password
 each time. But GTK 3 can load code modules named in
 `~/.config/gtk-3.0/settings.ini`, and that file is yours. So anything that
 can write files as you could get code run as root the next time you open a
@@ -112,10 +112,10 @@ links if you made them (asking for your password).
   Siblings.
 - **Root apps on Wayland** may need permission to open a window at all
   (`xhost +SI:localuser:root`, and take it back after). That's a desktop
-  thing, not something Chroma changes.
-- **Disks run as root** opens light. It picks light or dark from a desktop
-  setting that root can't see, and ignores the theme's own. Run as you
-  (it asks for root itself), it follows the theme like the rest.
+  thing, not something Chroma changes. Start them with plain `sudo`: they
+  open in the current theme, and an open one catches up when you reopen it.
+  `sudo -E` hands them your Wayland session, where root's GTK reads root's
+  own settings and looks stock.
 
 If you rarely switch themes, none of the timing above matters: pick one and
 you're done.
