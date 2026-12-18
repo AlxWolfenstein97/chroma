@@ -37,24 +37,13 @@ warn() { printf 'chroma: %s\n' "$1" >&2; }
 # Prefer sudo on a real TTY (arm-all / interactive install) so the password
 # lands in the same terminal. pkexec needs a working polkit agent — fine for
 # GUI menus, brittle in VMs / SSH / piped boom-in scripts.
-# Always `command sudo` / absolute path so aliases like `sudo='sudo -A'` never
-# steal the prompt in interactive wrappers.
+# Root, one system command at a time, and only from a terminal where sudo can
+# ask: sudo finds each command on its own secure_path. Never a script, never
+# pkexec (it would ask through a dialog with nobody at the terminal).
 elevate() {
-  local sudo_bin=""
-  if command -v sudo >/dev/null 2>&1; then
-    sudo_bin=$(command -v sudo)
-  elif [[ -x /usr/bin/sudo ]]; then
-    sudo_bin=/usr/bin/sudo
-  fi
-  if { [[ -t 0 ]] || [[ -t 1 ]]; } && [[ -n $sudo_bin ]]; then
-    command "$sudo_bin" "$@"
-  elif command -v pkexec >/dev/null 2>&1; then
-    pkexec "$@"
-  elif [[ -n $sudo_bin ]]; then
-    command "$sudo_bin" "$@"
-  else
-    return 127
-  fi
+  [[ -t 0 ]] || return 126
+  command -v sudo >/dev/null 2>&1 || return 127
+  command sudo -- "$@"
 }
 
 # If a previous --with-root-before-apply left ~/.config/gtk-* owned by root,
@@ -137,7 +126,7 @@ if (( arm_theme_hook )); then touch "$state/armed-theme-hook"; else rm -f "$stat
 if (( arm_style_menu )); then touch "$state/armed-style-menu"; else rm -f "$state/armed-style-menu"; fi
 
 chmod 755 "$here/bin/chroma-apply" \
-  "$here/bin/chroma-link-root" "$here/bin/chroma-boot-install" \
+  "$here/bin/chroma-boot-install" \
   "$here/bin/chroma-bounded-run" "$here/omarchy/theme-set-hook" \
   2>/dev/null || true
 
@@ -335,6 +324,42 @@ elif (( ! arm_theme_hook )); then
 fi
 
 # ---------------------------------------------------------------- root link
+# Root's GTK folders become links to yours, so apps run as root (BleachBit
+# through pkexec or sudo) follow every theme switch, light/dark and your GTK
+# settings with no password per switch. The risk, in the README: GTK 3 can
+# load modules named in ~/.config/gtk-3.0/settings.ini, so anything able to
+# write there as you can have code run as root the next time a root GTK app
+# starts. That's why it's opt-in.
+#
+# Every root step is one command inside /root, where nothing of yours can
+# swap a path; your folders are only the links' targets. What root had is
+# kept as *.chroma-prelink and put back by the uninstaller.
+link_root_one() {
+  local dest=$1 src=$2 backup
+  [[ $(elevate readlink -- "$dest" 2>/dev/null) == "$src" ]] && return 0
+  if elevate test -L "$dest"; then
+    elevate rm -f -- "$dest" || return 1
+  elif elevate test -e "$dest"; then
+    backup="$dest.chroma-prelink"
+    elevate test -e "$backup" && backup+=".$(date +%Y%m%d%H%M%S)"
+    elevate mv -T -- "$dest" "$backup" || return 1
+    note "kept root's own $dest as $backup"
+  fi
+  elevate ln -sT -- "$src" "$dest"
+}
+
+link_root() {
+  # Your side first, as you, so nothing in your home is made by root.
+  mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0" \
+    "$HOME/.local/share/themes" "$state" || return 1
+  elevate mkdir -p -- /root/.config /root/.local/share || return 1
+  link_root_one /root/.config/gtk-3.0 "$HOME/.config/gtk-3.0" || return 1
+  link_root_one /root/.config/gtk-4.0 "$HOME/.config/gtk-4.0" || return 1
+  link_root_one /root/.local/share/themes "$HOME/.local/share/themes" || return 1
+  printf 'symlinks /root/.config/{gtk-3.0,gtk-4.0} and /root/.local/share/themes → %s/…\n' \
+    "$HOME" >"$state/root-linked"
+}
+
 # Optional — after apply so user GTK dirs already exist. Failure must not
 # abort GTK arming (arm-all continues either way).
 if (( with_root )); then
@@ -342,8 +367,7 @@ if (( with_root )); then
     note "root already linked ($state/root-linked)"
   else
     note "linking /root config + themes dirs to yours (password once — sudo on TTY)"
-    link="$here/bin/chroma-link-root"
-    if elevate "$link"; then
+    if link_root; then
       note "root linked"
     else
       warn "root link failed — GTK theming still armed; re-run: $here/install.sh --with-root"

@@ -132,6 +132,21 @@ PATH="$tmp/fakebin:$PATH" CHROMA_NO_ROOT=0 "$here/bin/chroma-apply" --no-restart
 [[ ! -e $tmp/sudo-calls ]] && pass "no sudo without --with-root" || bad "no sudo without --with-root ($(cat "$tmp/sudo-calls"))"
 grep -q '"status": "not-linked"' "$tmp/state/state.json" && pass "root reported not linked" || bad "root reported not linked"
 
+# Root steps: single commands through elevate, only from a terminal; no
+# pkexec, no shell handed to sudo, no root script; the family script turns
+# root theming on only when asked.
+! grep -nE '\bpkexec\b' "$here/install.sh" "$here/uninstall.sh" | grep -v '^[^:]*:[0-9]*:\s*#' | grep -vi 'BleachBit\|through pkexec\|never$\|never pkexec' | grep -q . \
+  && pass "no pkexec" || bad "pkexec in install/uninstall"
+! grep -nE 'elevate +(/bin/)?(ba)?sh\b|sudo[^#]*\b(bash|sh) -c' "$here/install.sh" "$here/uninstall.sh" | grep -q . \
+  && pass "no shell handed to sudo" || bad "a shell is handed to sudo"
+[[ ! -e $here/bin/chroma-link-root ]] && pass "no script runs as root" || bad "chroma-link-root is back"
+for f in install.sh uninstall.sh; do
+  out=$(bash -c "$(sed -n '/^elevate() {/,/^}/p' "$here/$f"); elevate true; echo \$?" </dev/null 2>&1)
+  [[ $out == 126 ]] && pass "$f: no terminal, no sudo" || bad "$f: elevate ran without a terminal ($out)"
+done
+grep -q '(( with_root )) && args+=(--with-root)' "$here/tools/arm-all-family.sh" \
+  && pass "arm-all turns root theming on only when asked" || bad "arm-all turns root theming on by itself"
+
 # Idempotent re-apply (same palette → same wrapper, no rewrite)
 out=$("$here/bin/chroma-apply" --no-restart --no-root)
 echo "$out" | grep -q 'gtk4 unchanged' && pass "idempotent gtk4" || bad "idempotent gtk4 ($out)"

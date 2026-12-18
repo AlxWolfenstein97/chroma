@@ -22,11 +22,20 @@ offers to install that too. Then it paints your current theme. Add `--yes` to
 answer yes to everything.
 
 To theme apps you start with `sudo` or `pkexec` too (like
-`sudo bleachbit`), run this once. It asks for your password:
+`sudo bleachbit`), run this once from a terminal. It asks for your password:
 
 ```bash
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/install.sh --with-root
 ```
+
+It's off unless you ask for it, because of what it trades. Root's GTK
+folders become links to yours, so root apps follow every theme switch,
+light and dark, and your own GTK settings (fonts included) with no password
+each time. But GTK 3 can load code modules named in
+`~/.config/gtk-3.0/settings.ini`, and that file is yours. So anything that
+can write files as you could get code run as root the next time you open a
+root GTK app. If that worries you more than stock-looking root apps, leave
+it off. `uninstall.sh` takes the links out and puts root's own folders back.
 
 ## Use it
 
@@ -179,8 +188,10 @@ before it's written.
   theme's name. Apps built on libhandy only re-read when `color-scheme`
   changes, so after a palette change Chroma flips it once and back.
 - **Only with `--with-root`:** links from `/root/.config/gtk-3.0`,
-  `/root/.config/gtk-4.0` and `/root/.local/share/themes` to yours. In a
-  terminal it uses `sudo`; `pkexec` is only the fallback without one.
+  `/root/.config/gtk-4.0` and `/root/.local/share/themes` to yours, made by
+  single `sudo` commands inside `/root`, from a terminal only (never
+  `pkexec`, never a script). What root had there is kept as
+  `*.chroma-prelink` and put back on uninstall.
 
 Surfaces follow Omarchy's own Qt palette (`qtengine.colors.tpl`): window
 chrome, header bars, sidebars and dialogs on `dark_background`; lists, text
@@ -229,7 +240,7 @@ only restores the hook if you agreed to it and never installs packages.
 Chroma also holds the family shortcuts:
 
 ```sh
-# set up every installed sibling, root links included
+# set up every installed sibling (add --with-root for the root links above)
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/arm-all-family.sh
 # run every installed sibling's uninstall.sh --yes
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/wipe-all-family.sh
@@ -272,3 +283,5 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+What was checked in the last audit, and how to check it again: [AUDIT.md](AUDIT.md).

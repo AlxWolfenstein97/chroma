@@ -25,18 +25,13 @@ hook_is_ours() {
 }
 warn() { printf 'chroma: %s\n' "$1" >&2; }
 
-# Prefer sudo on a TTY (wipe-all / interactive) so the password lands in the
-# same terminal. pkexec is for GUI / non-TTY launches with a polkit agent.
+# Root, one system command at a time, and only from a terminal where sudo can
+# ask: sudo finds each command on its own secure_path. Never a script, never
+# pkexec (it would ask through a dialog with nobody at the terminal).
 elevate() {
-  if { [[ -t 0 ]] || [[ -t 1 ]]; } && command -v sudo >/dev/null 2>&1; then
-    sudo "$@"
-  elif command -v pkexec >/dev/null 2>&1; then
-    pkexec "$@"
-  elif command -v sudo >/dev/null 2>&1; then
-    sudo "$@"
-  else
-    return 127
-  fi
+  [[ -t 0 ]] || return 126
+  command -v sudo >/dev/null 2>&1 || return 127
+  command sudo -- "$@"
 }
 
 try_pkg_drop() {
@@ -142,6 +137,7 @@ if [[ -f $hl ]] && grep -q 'hypr.chroma-envs' "$hl"; then
 fi
 
 need_root=0
+root_done=0
 [[ -f $state/root-linked ]] && need_root=1
 [[ -f $state/root-teardown-pending ]] && need_root=1
 [[ -f /etc/sudoers.d/chroma-sync-root ]] && need_root=1
@@ -171,27 +167,38 @@ if (( root_linked )); then
 fi
 note "cleared state/cache (tombstone left so quiet install cannot resurrect)"
 
+# Each step is one root command inside /root or /etc. Only links that point
+# into your home come out, and what root had before (*.chroma-prelink) goes
+# back. A teardown that can't finish keeps the root-linked note, so the next
+# uninstall from a terminal tries again.
+unlink_root_one() {
+  local dest=$1 cur
+  cur=$(elevate readlink -- "$dest" 2>/dev/null) || return 0
+  [[ $cur == "$HOME"/* ]] || return 0
+  elevate rm -f -- "$dest" || return 1
+  if elevate test -e "$dest.chroma-prelink"; then
+    elevate mv -T -- "$dest.chroma-prelink" "$dest" || return 1
+  fi
+}
+
 root_teardown() {
   (( need_root )) || return 0
   note "removing root chroma wiring (password once — sudo on TTY)"
-  # Also chown-repair any user GTK dirs a bad prior link left as root, and
-  # remove a root-owned root-linked marker the user cannot delete.
-  root_cmd='for d in gtk-3.0 gtk-4.0 qt6ct qt5ct; do p=/root/.config/$d; [[ -L $p ]] && rm -f "$p"; done
-p=/root/.local/share/themes; [[ -L $p ]] && rm -f "$p"
-if [[ -d $p && ! -L $p ]]; then
-  for d in "$p"/*-chroma-a "$p"/*-chroma-b; do [[ -d $d ]] && rm -rf "$d"; done
-fi
-rm -f /etc/sudoers.d/chroma-sync-root
-marker='"$state"'/root-linked
-rm -f "$marker"
-for d in '"$HOME"'/.config/gtk-3.0 '"$HOME"'/.config/gtk-4.0; do
-  [[ -e $d ]] || continue
-  chown -R '"$USER"': "$d" 2>/dev/null || true
-done'
-  if elevate /bin/sh -c "$root_cmd"; then
+  root_done=0
+  if elevate true \
+    && unlink_root_one /root/.config/gtk-3.0 \
+    && unlink_root_one /root/.config/gtk-4.0 \
+    && unlink_root_one /root/.config/qt6ct \
+    && unlink_root_one /root/.config/qt5ct \
+    && unlink_root_one /root/.local/share/themes \
+    && { ! elevate test -d /root/.local/share/themes \
+         || elevate find /root/.local/share/themes -mindepth 1 -maxdepth 1 -type d \
+              -name '*-chroma-[ab]' -exec rm -rf -- {} +; } \
+    && elevate rm -f -- /etc/sudoers.d/chroma-sync-root; then
+    root_done=1
     note "root chroma wiring removed"
   else
-    note "root teardown failed — remove /root/.config/gtk-* symlinks by hand if needed"
+    warn "root teardown not finished — run this again from a terminal: $here/uninstall.sh"
   fi
 }
 
@@ -213,7 +220,13 @@ else
   fi
 fi
 
-rm -f "$state/root-linked" "$state/root-teardown-pending" 2>/dev/null || true
+# Keep the note while root still has links to you (teardown failed or
+# couldn't ask), so the next uninstall from a terminal finishes it.
+if (( ! need_root || root_done )); then
+  rm -f "$state/root-linked" "$state/root-teardown-pending" 2>/dev/null || true
+else
+  mkdir -p "$state" 2>/dev/null && touch "$state/root-linked" 2>/dev/null || true
+fi
 rm -f "$state/armed-theme-hook" "$state/armed-style-menu" 2>/dev/null || true
 
 note "done — no chroma hook/CSS blocks left"
