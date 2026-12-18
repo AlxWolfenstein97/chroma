@@ -165,6 +165,8 @@ Other people's plugins that already do the job, gladly:
   follows Omarchy themes live.
 - [Steam Theme Sync](https://github.com/Lik1ch/omarchy-steam-theme-sync): the
   Steam client follows Omarchy themes live.
+  Both look their best on dark themes; on light ones a few spots are still
+  hard to read, so your mileage may vary.
 
 <details>
 <summary><strong>How it works</strong> (for marketplace review and the curious)</summary>
