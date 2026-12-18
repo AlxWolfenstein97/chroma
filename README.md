@@ -29,13 +29,17 @@ To theme apps you start with `sudo` or `pkexec` too (like
 ```
 
 It's off unless you ask for it, because of what it trades. Root's GTK
-folders become links to yours, so root apps open in the current theme,
-light or dark, and your own GTK settings (fonts included) with no password
-each time. But GTK 3 can load code modules named in
+folders become links to yours, so root apps open in your theme and your
+fonts, with no password on later switches. It also adds
+[xsettingsd](https://github.com/derat/xsettingsd), a tiny settings relay
+(it asks first). Root apps draw through X11, and X11 apps only hear about a
+new theme from a relay like that, so with it an open `sudo bleachbit`
+repaints on a switch like everything else. But GTK 3 can load code modules named in
 `~/.config/gtk-3.0/settings.ini`, and that file is yours. So anything that
 can write files as you could get code run as root the next time you open a
 root GTK app. If that worries you more than stock-looking root apps, leave
-it off. `uninstall.sh` takes the links out and puts root's own folders back.
+it off. `uninstall.sh` takes the links and the relay out and puts root's
+own folders back.
 
 ## Use it
 
@@ -45,6 +49,7 @@ up:
 | Apps | When they change |
 |------|------------------|
 | GTK3 apps (BleachBit, Lutris, LibreOffice's toolbars) | Straight away, windows stay open |
+| Root apps (`sudo bleachbit`, with `--with-root`) | Straight away |
 | GTK3 apps built on libhandy (GNOME Disks, Document Viewer) | Straight away |
 | GTK4 apps (Papers, Calendar, Text Editor, Loupe) | Next time you open them, or straight away with gtk4-live-css (below) |
 | Electron apps' light and dark | Straight away |
@@ -112,10 +117,9 @@ links if you made them (asking for your password).
   Siblings.
 - **Root apps on Wayland** may need permission to open a window at all
   (`xhost +SI:localuser:root`, and take it back after). That's a desktop
-  thing, not something Chroma changes. Start them with plain `sudo`: they
-  open in the current theme, and an open one catches up when you reopen it.
-  `sudo -E` hands them your Wayland session, where root's GTK reads root's
-  own settings and looks stock.
+  thing, not something Chroma changes. Start them with plain `sudo`.
+  `sudo -E` hands them your Wayland session instead, where root's GTK reads
+  root's own settings and looks stock.
 
 If you rarely switch themes, none of the timing above matters: pick one and
 you're done.
@@ -299,6 +303,16 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
   never close a window in use.
 - [adw-gtk3](https://github.com/lassekongo83/adw-gtk3): the GTK3 theme Chroma
   paints over.
+- [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) by SaneAspect:
+  the GTK4 patch that makes open windows repaint, and the build script that
+  makes it. Chroma doesn't change either. What it adds is the Omarchy part:
+  it builds for the gtk4 your channel ships instead of the newest Arch,
+  rebuilds from an update hook instead of an extra repo in `pacman.conf`
+  (Omarchy rewrites that file), installs with `pacman -U` instead of the
+  `pacman -Syu` Omarchy blocks, and steps aside to stock gtk4 when the patch
+  doesn't fit yet.
+- [xsettingsd](https://github.com/derat/xsettingsd): the relay that tells
+  open root apps about a theme switch.
 - [OMCP](https://github.com/btsouth/omarchy-omcp), the MCP desktop bridge,
   helped build and check the preview.
 - [Omarchy](https://omarchy.org/): the theme pipeline, `theme-set` hooks, and
