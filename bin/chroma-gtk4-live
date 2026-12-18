@@ -35,7 +35,7 @@ elevate() {
   command sudo -- "$@"
 }
 
-channel_version() { LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(/^[^:]*: */, ""); print; exit}'; }
+channel_version() { [[ -n ${CHROMA_GTK4_CHANNEL_VERSION:-} ]] && { echo "$CHROMA_GTK4_CHANNEL_VERSION"; return; }; LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(/^[^:]*: */, ""); print; exit}'; }
 live_version() { pacman -Q gtk4-live-css 2>/dev/null | awk '{print $2}'; }
 
 build() {
@@ -121,11 +121,30 @@ case ${1:-status} in
     note "restart your GTK4 apps once"
     ;;
   sync)
-    [[ -f $hook && -n $(live_version) ]] || exit 0
-    ver=$(channel_version)
-    [[ -n $ver && $(live_version) != "$ver" ]] || exit 0
-    note "your channel moved gtk4 to $ver"
-    build "$ver" || { warn "keeping gtk4-live-css $(live_version); 'chroma-gtk4-live off' goes back to stock gtk4"; exit 0; }
+    # The update hook. Omarchy moved gtk4: build the patch for it. If it
+    # doesn't fit, stand down to Omarchy's own gtk4 (only live repaint is
+    # lost) and try again once gtk4 or SaneAspect's patch changes.
+    [[ -f $hook ]] || exit 0
+    ver=$(channel_version); live=$(live_version)
+    [[ -n $ver && $live != "$ver" ]] || exit 0
+    key="$ver $(git ls-remote "$sane" HEAD 2>/dev/null | cut -f1)"
+    if [[ -z $live && $(cat "$work/failed" 2>/dev/null) == "$key" ]]; then exit 0; fi
+    note "Omarchy's gtk4 is now $ver; building the live patch for it"
+    if build "$ver"; then
+      rm -f "$work/failed"
+      note "live GTK4 is back on gtk4 $ver; restart your GTK4 apps once"
+      exit 0
+    fi
+    mkdir -p "$work" && printf '%s\n' "$key" >"$work/failed"
+    if [[ -n $(live_version) ]]; then
+      if elevate pacman -S --noconfirm --ask=4 -- gtk4; then
+        note "stood down to Omarchy's gtk4 $ver; open GTK4 windows repaint when reopened"
+        note "live repaint comes back by itself when SaneAspect's patch fits"
+      else
+        warn "couldn't switch to Omarchy's gtk4; run: sudo pacman -S gtk4"
+      fi
+    fi
+    exit 0
     ;;
   off)
     rm -f "$hook"
@@ -139,6 +158,7 @@ case ${1:-status} in
     printf 'channel gtk4:   %s\n' "$(channel_version)"
     printf 'gtk4-live-css:  %s\n' "$(live_version || true)"
     printf 'update hook:    %s\n' "$([[ -f $hook ]] && echo on || echo off)"
+    [[ -f $work/failed ]] && printf 'last failed:    %s (waiting for a new gtk4 or patch)\n' "$(cut -d' ' -f1 "$work/failed")"
     ;;
   *) echo "usage: chroma-gtk4-live on|off|rebuild|status|sync" >&2; exit 2 ;;
 esac

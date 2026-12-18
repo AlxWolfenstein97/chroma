@@ -75,8 +75,11 @@ channel doesn't have yet. Built here, it always matches what you run. (Adding
 his repo to `/etc/pacman.conf` by hand doesn't last either: Omarchy rewrites
 that file when you switch channels, and blocks `pacman -Syu`.)
 
-If SaneAspect's patch doesn't fit a new GTK yet, the build fails, you keep the
-one you have, and the next update tries again.
+If SaneAspect's patch doesn't fit a new GTK yet, Chroma steps aside: you get
+Omarchy's own gtk4, and only the live repaint is gone (apps pick up a theme
+when you reopen them, like stock). The next update that brings a new gtk4 or
+a new patch tries again, and live repaint comes back by itself.
+`chroma-gtk4-live status` says what it's waiting for.
 
 ### Windows modes
 
