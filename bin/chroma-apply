@@ -1024,6 +1024,56 @@ def gsettings_get(key: str):
         return None
 
 
+XSETTINGS_UNIT = _env_path(
+    "CHROMA_XSETTINGS_UNIT", HOME / ".config/systemd/user/chroma-xsettingsd.service"
+)
+XSETTINGS_CONF = _env_path(
+    "CHROMA_XSETTINGS_CONF", HOME / ".config/chroma/xsettingsd.conf"
+)
+
+
+def xsettings_sync() -> str:
+    """Hand the GTK3 theme name and font to xsettingsd (install --with-root).
+
+    Root apps run on X11, and X11 GTK only hears about a new theme through
+    XSETTINGS: with this, open root windows repaint on a switch like the rest.
+    """
+    if not XSETTINGS_UNIT.is_file():
+        return "off"
+    keys = {}
+    try:
+        for line in GTK3_INI.read_text().splitlines():
+            k, sep, v = line.partition("=")
+            if sep:
+                keys[k.strip()] = v.strip()
+    except OSError:
+        return "skipped"
+    theme = keys.get("gtk-theme-name")
+    if not theme:
+        return "skipped"
+    text = "# chroma:managed\n" + f'Net/ThemeName "{theme}"\n'
+    if keys.get("gtk-font-name"):
+        text += f'Gtk/FontName "{keys["gtk-font-name"]}"\n'
+    if keys.get("gtk-icon-theme-name"):
+        text += f'Net/IconThemeName "{keys["gtk-icon-theme-name"]}"\n'
+    try:
+        changed = XSETTINGS_CONF.read_text() != text
+    except OSError:
+        changed = True
+    if changed:
+        XSETTINGS_CONF.parent.mkdir(parents=True, exist_ok=True)
+        tmp = XSETTINGS_CONF.with_name(XSETTINGS_CONF.name + ".tmp")
+        tmp.write_text(text)
+        tmp.replace(XSETTINGS_CONF)
+    unit = XSETTINGS_UNIT.name
+    active = subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit],
+                            check=False).returncode == 0
+    if changed or not active:
+        subprocess.run(["systemctl", "--user", "reload-or-restart", unit],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return "updated" if changed else "unchanged"
+
+
 def gsettings_set(key: str, value: str) -> bool:
     try:
         return (
@@ -1418,6 +1468,7 @@ def main():
                 "gtk_theme": gtk3_ini_theme,
             }
         )
+        gsettings["xsettings"] = xsettings_sync()
 
     if wrapper_mode:
         keep = {wrapper_name}

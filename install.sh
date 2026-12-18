@@ -201,6 +201,7 @@ pull_pkgs() {
   for pkg in "${missing[@]}"; do
     case $pkg in
       adw-gtk-theme) printf '  • %s — %s\n' "$pkg" 'GTK theme Chroma paints over' ;;
+      xsettingsd) printf '  • %s — %s\n' "$pkg" 'tells open root apps about theme switches' ;;
       *) printf '  • %s\n' "$pkg" ;;
     esac
   done
@@ -372,6 +373,31 @@ if (( with_root )); then
     else
       warn "root link failed — GTK theming still armed; re-run: $here/install.sh --with-root"
     fi
+  fi
+  # Root apps run on X11, which only hears about a new theme through
+  # XSETTINGS: a small user service relays Chroma's theme name and font.
+  if [[ -f $state/root-linked ]] && pull_pkgs xsettingsd; then
+    unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    mkdir -p "$unit_dir"
+    cat >"$unit_dir/chroma-xsettingsd.service" <<UNIT
+# chroma:managed
+[Unit]
+Description=Chroma: theme switches for X11 GTK apps (root apps included)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/xsettingsd -c %h/.config/chroma/xsettingsd.conf
+ExecReload=/bin/kill -HUP \$MAINPID
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+UNIT
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable chroma-xsettingsd.service >/dev/null 2>&1 || true
+    "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1 || true
+    note "open root apps now repaint on theme switches"
   fi
 else
   if [[ ! -f $state/root-linked ]]; then

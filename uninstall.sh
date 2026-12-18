@@ -106,6 +106,15 @@ if hook_is_ours "$HOME/.config/omarchy/hooks/theme-set.d/chroma"; then
 elif [[ -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma" ]]; then
   note "keeping $HOME/.config/omarchy/hooks/theme-set.d/chroma (not a Chroma hook)"
 fi
+# The XSETTINGS relay for root apps (install --with-root).
+xs_unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/chroma-xsettingsd.service"
+if [[ -f $xs_unit ]] && grep -q 'chroma:managed' "$xs_unit"; then
+  systemctl --user disable --now chroma-xsettingsd.service >/dev/null 2>&1 || true
+  rm -f "$xs_unit" "${XDG_CONFIG_HOME:-$HOME/.config}/chroma/xsettingsd.conf"
+  rmdir "${XDG_CONFIG_HOME:-$HOME/.config}/chroma" 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true
+fi
+
 # gtk4-live-css that Chroma rebuilds: put stock gtk4 back, or a channel's next
 # gtk4 would leave a stale one blocking updates.
 gtk4_hook="$HOME/.config/omarchy/hooks/post-update.d/chroma-gtk4-live"

@@ -678,6 +678,26 @@ printf '#!/bin/bash\n"%s" sync\n' "$g" >"$hk"
 HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" bash "$here/uninstall.sh" </dev/null >/dev/null 2>&1
 [[ ! -e $hk && ! -e $tmp/gtk4-sudo ]] && pass "uninstall drops the gtk4 hook, no sudo without a terminal" || bad "uninstall: gtk4 hook left or sudo asked"
 
+# XSETTINGS relay (install --with-root): an apply hands the GTK3 theme name
+# and font to xsettingsd and reloads it; without the unit it stays off.
+xb="$tmp/xsbin"; mkdir -p "$xb"
+printf '#!/bin/sh\necho "$@" >>"%s/xs-systemctl"\n[ "$2" = is-active ] && exit 3\nexit 0\n' "$tmp" >"$xb/systemctl"
+printf '#!/bin/sh\nexit 0\n' >"$xb/gsettings"
+chmod +x "$xb/systemctl" "$xb/gsettings"
+PATH="$xb:$PATH" CHROMA_NO_GSETTINGS=0 CHROMA_XSETTINGS_UNIT="$tmp/xs.service" \
+  CHROMA_XSETTINGS_CONF="$tmp/xs/xsettingsd.conf" "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1
+[[ ! -e $tmp/xs/xsettingsd.conf ]] && pass "xsettings: off without the unit" || bad "xsettings: wrote a conf without the unit"
+touch "$tmp/xs.service"
+PATH="$xb:$PATH" CHROMA_NO_GSETTINGS=0 CHROMA_XSETTINGS_UNIT="$tmp/xs.service" \
+  CHROMA_XSETTINGS_CONF="$tmp/xs/xsettingsd.conf" "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1
+t=$(sed -n 's/^gtk-theme-name=//p' "$CHROMA_GTK3_INI")
+grep -qxF "Net/ThemeName \"$t\"" "$tmp/xs/xsettingsd.conf" 2>/dev/null \
+  && pass "xsettings: theme name matches GTK3's ($t)" || bad "xsettings: conf theme doesn't match '$t'"
+grep -q 'reload-or-restart xs.service' "$tmp/xs-systemctl" 2>/dev/null \
+  && pass "xsettings: daemon reloaded" || bad "xsettings: no reload"
+grep -q 'chroma:managed' "$here/install.sh" && grep -q 'disable --now chroma-xsettingsd' "$here/uninstall.sh" \
+  && pass "xsettings: uninstall removes the service" || bad "xsettings: uninstall leaves the service"
+
 if (( fail )); then
   echo "chroma check: FAILED"
   exit 1
