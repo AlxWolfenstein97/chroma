@@ -231,7 +231,7 @@ if (( arm_theme_hook )); then
 else
   # Disarmed: drop our old hook, but never delete a file someone else wrote.
   if hook_is_ours "$hooks/chroma"; then rm -f "$hooks/chroma"; fi
-  note "theme-set hook skipped — run: $here/tools/install-theme-hook.sh"
+  note "theme-set hook skipped — run install.sh again to add it"
 fi
 
 # ---------------------------------------------- undo any prior qt6ct wiring
