@@ -113,6 +113,9 @@ links if you made them (asking for your password).
 - **Root apps on Wayland** may need permission to open a window at all
   (`xhost +SI:localuser:root`, and take it back after). That's a desktop
   thing, not something Chroma changes.
+- **Disks run as root** opens light. It picks light or dark from a desktop
+  setting that root can't see, and ignores the theme's own. Run as you
+  (it asks for root itself), it follows the theme like the rest.
 
 If you rarely switch themes, none of the timing above matters: pick one and
 you're done.
