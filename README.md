@@ -3,7 +3,10 @@
 **Omarchy already themes your terminal, editor, shell and its own Qt apps.
 Chroma themes the GTK apps that are left (Papers, GNOME Disks, BleachBit,
 LibreOffice's toolbars and anything GTK you install) with your theme's real
-colors, every time you switch themes. No picker, nothing to set up per app.**
+colors, every time you switch themes. Open windows repaint on the spot: GTK3
+always, GTK4 and libadwaita with SaneAspect's live patch, which Chroma builds
+for your Omarchy channel. Apps you run with `sudo` can follow too, if you
+opt in. No picker, nothing to set up per app.**
 
 ![Chroma on Hackerman: Lutris, Disks, Document Viewer and BleachBit in the theme's colors](preview.png)
 
