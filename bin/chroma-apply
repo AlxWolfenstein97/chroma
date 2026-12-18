@@ -68,8 +68,6 @@ QT_ENV_FILE = _env_path(
 STATE_DIR = _env_path("CHROMA_STATE_DIR", _state_default())
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 THEMES_DIR = _env_path("CHROMA_THEMES_DIR", DATA_HOME / "themes")
-ROOT_STAGE = _env_path("CHROMA_ROOT_STAGE", DATA_HOME / "chroma/root-sync")
-WINDOWED_JSON = os.environ.get("CHROMA_WINDOWED_JSON")
 STATE_FILE = STATE_DIR / "state.json"
 NO_GSETTINGS = os.environ.get("CHROMA_NO_GSETTINGS") == "1"
 NO_ROOT = os.environ.get("CHROMA_NO_ROOT") == "1"
@@ -1126,24 +1124,18 @@ def usable_saved(saved) -> bool:
 
 def windowed_apps():
     """Visible toplevel windows from Hyprland, or None when unavailable."""
-    if WINDOWED_JSON:
-        try:
-            raw = Path(WINDOWED_JSON).read_text(encoding="utf-8")
-        except OSError:
-            return None
-    else:
-        try:
-            out = subprocess.run(
-                ["hyprctl", "clients", "-j"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        if out.returncode != 0:
-            return None
-        raw = out.stdout
+    try:
+        out = subprocess.run(
+            ["hyprctl", "clients", "-j"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    raw = out.stdout
     try:
         clients = json.loads(raw)
     except (json.JSONDecodeError, TypeError):
@@ -1305,10 +1297,6 @@ def do_revert() -> int:
         return 0
 
     removed = remove_wrappers()
-    # Earlier versions staged root copies for a sudo copier; a revert should not leave a
-    # full copy of the old palette behind.
-    if ROOT_STAGE.is_dir():
-        shutil.rmtree(ROOT_STAGE, ignore_errors=True)
     STATE_FILE.unlink(missing_ok=True)
     gs = ", ".join(restored) if restored else "nothing to restore"
     print(
@@ -1498,9 +1486,6 @@ def main():
 
 
     wrapper_path = (THEMES_DIR / wrapper_name) if wrapper_name else None
-    # Earlier versions staged root copies here for a sudo copier; clear leftovers.
-    if ROOT_STAGE.is_dir():
-        shutil.rmtree(ROOT_STAGE, ignore_errors=True)
     root_status = try_sync_root()
 
     state = {

@@ -3,40 +3,30 @@
 # Chroma installer. Safe to re-run: rewrites what it owns, leaves the rest alone.
 #
 # Flags:
-#   --quiet       shell service: restore armed wiring; no package installs
-#   --with-root   one-time: symlink /root/.config GTK dirs to yours
-#                 (sudo on a TTY — arm-all / interactive; pkexec otherwise)
-#   --with-sudoers  alias for --with-root (old name)
-#   --no-pkgs     skip package installs
+#   --yes         answer yes to everything (what arm-all-family passes)
+#   --quiet       the shell service: restore what's armed; no package installs
+#   --with-root   root apps follow too: links root's GTK folders to yours and
+#                 adds the xsettingsd relay (sudo, from a terminal)
 #
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 plugin_id="io.github.alxwolfenstein97.chroma"
 quiet=0
-with_style_menu=0
-with_theme_hook=0
-arm_all=0
 assume_yes=0
 with_root=0
 no_pkgs=0
 for arg in "$@"; do
   case $arg in
-    --with-theme-hook) with_theme_hook=1 ;;
-    --arm-all) arm_all=1 ;;
-    --yes|-y) assume_yes=1; arm_all=1 ;;
+    --yes|-y) assume_yes=1 ;;
     --quiet) quiet=1; no_pkgs=1 ;;  # Service: no package installs; arm-all / interactive own deps
-    --with-root|--with-sudoers) with_root=1 ;;
-    --no-pkgs) no_pkgs=1 ;;
+    --with-root) with_root=1 ;;
   esac
 done
 
 note() { (( quiet )) || printf 'chroma: %s\n' "$1"; }
 warn() { printf 'chroma: %s\n' "$1" >&2; }
 
-# Prefer sudo on a real TTY (arm-all / interactive install) so the password
-# lands in the same terminal. pkexec needs a working polkit agent — fine for
-# GUI menus, brittle in VMs / SSH / piped boom-in scripts.
 # Root, one system command at a time, and only from a terminal where sudo can
 # ask: sudo finds each command on its own secure_path. Never a script, never
 # pkexec (it would ask through a dialog with nobody at the terminal).
@@ -98,10 +88,8 @@ mkdir -p "$hooks" "$state"
 
 # --- marketplace consent: theme-set hook is opt-in -----------
 # Quiet Service must not write user config unless previously armed.
-# Interactive asks; --with-style-menu / --with-theme-hook / --arm-all force.
-# Existing hook/menu from older installs grandfather into armed-*.
+# Interactive asks; --yes arms it. An existing Chroma hook counts as armed.
 arm_theme_hook=0
-arm_style_menu=0
 # A theme-set hook is ours only when it carries our marker (or the signature of
 # a pre-marker release). Same-named files from other projects are left alone.
 hook_is_ours() {
@@ -112,9 +100,8 @@ hook_is_ours() {
 }
 
 hook_is_ours "$hooks/chroma" && arm_theme_hook=1
-(( with_theme_hook || arm_all )) && arm_theme_hook=1
+(( assume_yes )) && arm_theme_hook=1
 [[ -f $state/armed-theme-hook ]] && arm_theme_hook=1
-[[ -f $state/armed-style-menu ]] && arm_style_menu=1
 if (( ! quiet && ! assume_yes )); then
   if (( ! arm_theme_hook )); then
     printf '%s' "chroma: install theme-set auto-sync hook? [Y/n] "
@@ -123,7 +110,6 @@ if (( ! quiet && ! assume_yes )); then
   fi
 fi
 if (( arm_theme_hook )); then touch "$state/armed-theme-hook"; else rm -f "$state/armed-theme-hook"; fi
-if (( arm_style_menu )); then touch "$state/armed-style-menu"; else rm -f "$state/armed-style-menu"; fi
 
 chmod 755 "$here/bin/chroma-apply" "$here/bin/chroma-gtk4-live" \
   "$here/bin/chroma-boot-install" \

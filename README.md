@@ -24,25 +24,20 @@ The second line asks before it hooks Chroma into theme switches. If
 offers to install that too. Then it paints your current theme. Add `--yes` to
 answer yes to everything.
 
-To theme apps you start with `sudo` or `pkexec` too (like
-`sudo bleachbit`), run this once from a terminal. It asks for your password:
+For GTK apps you run as root (BleachBit, GParted), run this once from a
+terminal. It asks for your password:
 
 ```bash
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/install.sh --with-root
 ```
 
-It's off unless you ask for it, because of what it trades. Root's GTK
-folders become links to yours, so root apps open in your theme and your
-fonts, with no password on later switches. It also adds
-[xsettingsd](https://github.com/derat/xsettingsd), a tiny settings relay
-(it asks first). Root apps draw through X11, and X11 apps only hear about a
-new theme from a relay like that, so with it an open `sudo bleachbit`
-repaints on a switch like everything else. But GTK 3 can load code modules named in
-`~/.config/gtk-3.0/settings.ini`, and that file is yours. So anything that
+Root apps then follow your theme live, like the rest, with no password on
+later switches. It's off unless you ask for it, because of what it trades:
+root's GTK folders become links to yours, and GTK 3 can load code modules
+named in `~/.config/gtk-3.0/settings.ini`, a file you own. So anything that
 can write files as you could get code run as root the next time you open a
 root GTK app. If that worries you more than stock-looking root apps, leave
-it off. `uninstall.sh` takes the links and the relay out and puts root's
-own folders back.
+it off. Uninstalling puts root's own folders back.
 
 ## Use it
 
@@ -52,7 +47,7 @@ up:
 | Apps | When they change |
 |------|------------------|
 | GTK3 apps (BleachBit, Lutris, LibreOffice's toolbars) | Straight away, windows stay open |
-| Root apps (`sudo bleachbit`, with `--with-root`) | Straight away |
+| Root GTK apps, with `--with-root` | Straight away |
 | GTK3 apps built on libhandy (GNOME Disks, Document Viewer) | Straight away |
 | GTK4 apps (Papers, Calendar, Text Editor, Loupe) | Next time you open them, or straight away with gtk4-live-css (below) |
 | Electron apps' light and dark | Straight away |
@@ -62,32 +57,19 @@ up:
 
 Stock GTK4 only reads its colors when an app starts. SaneAspect's
 [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) is a GTK4 that
-notices the change and repaints open windows. Chroma builds it on your
-machine, for the gtk4 your Omarchy channel ships, from a terminal:
+notices the change and repaints open windows. Chroma builds it for you, from
+a terminal:
 
 ```bash
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/bin/chroma-gtk4-live on
 ```
 
-That's SaneAspect's own build script, pinned to your channel's version. It
-takes a few minutes on all cores (3½ on a 12-thread desktop), and sudo asks
-three times: to add the build tools, to swap in the package, and to remove the
-build tools again. After that, an `omarchy update` that moves gtk4 rebuilds it
-by itself. `chroma-gtk4-live off` goes back to stock gtk4, and so does
-uninstalling Chroma.
-
-Why not SaneAspect's repo? Omarchy's channels are snapshots of Arch, and
-stable trails Arch by a week or two. His packages are built daily against the
-newest Arch, so on stable or rc the next GTK release could need parts your
-channel doesn't have yet. Built here, it always matches what you run. (Adding
-his repo to `/etc/pacman.conf` by hand doesn't last either: Omarchy rewrites
-that file when you switch channels, and blocks `pacman -Syu`.)
-
-If SaneAspect's patch doesn't fit a new GTK yet, Chroma steps aside: you get
-Omarchy's own gtk4, and only the live repaint is gone (apps pick up a theme
-when you reopen them, like stock). The next update that brings a new gtk4 or
-a new patch tries again, and live repaint comes back by itself.
-`chroma-gtk4-live status` says what it's waiting for.
+It takes a few minutes on all cores (3½ on a 12-thread desktop), and sudo
+asks three times. Updates keep it in step with Omarchy from then on, and if a
+new GTK doesn't fit the patch yet, you simply get stock GTK4 until it does.
+`chroma-gtk4-live status` shows where it stands, and `chroma-gtk4-live off`
+goes back to stock GTK4 (so does uninstalling Chroma). The details are under
+How it works.
 
 ### Windows modes
 
@@ -109,8 +91,6 @@ links if you made them (asking for your password).
 - **A blink during a switch.** Omarchy sets plain Adwaita just before Chroma
   runs, and Chroma replaces it about 0.15 seconds later. Open GTK3 windows can
   show stock gray for that moment.
-- **Open apps started with `sudo`** (GTK3 ones) keep the old colors until you
-  start them again. GTK4 ones follow live with gtk4-live-css.
 - **Plain GTK4 apps** that don't use libadwaita get light or dark right, but
   not the theme's accent.
 - **Flatpak apps** need permission to read the colors:
@@ -224,7 +204,37 @@ before it's written.
   `/root/.config/gtk-4.0` and `/root/.local/share/themes` to yours, made by
   single `sudo` commands inside `/root`, from a terminal only (never
   `pkexec`, never a script). What root had there is kept as
-  `*.chroma-prelink` and put back on uninstall.
+  `*.chroma-prelink` and put back on uninstall. Root apps draw through X11,
+  which only hears about a new theme from an XSETTINGS relay, so it also adds
+  [xsettingsd](https://github.com/derat/xsettingsd) (asking first) as the user
+  service `chroma-xsettingsd`, fed from `~/.config/chroma/xsettingsd.conf`
+  with the GTK3 theme name and font on every switch. Root GTK4 apps need no
+  relay: they read the same linked `gtk.css`.
+- **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
+  `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
+  `~/.cache/chroma/gtk4-live`.
+
+### Live GTK4, the Omarchy way
+
+`chroma-gtk4-live` runs SaneAspect's own `build.sh`, unchanged, pinned to the
+gtk4 version your Omarchy channel ships. Only the debug package and link-time
+optimization are switched off: they took four fifths of the build time and
+the package doesn't use them. Root does three single steps from a terminal:
+install the build tools, install the package with `pacman -U`, remove the
+build tools again.
+
+Why not SaneAspect's repo? Omarchy's channels are snapshots of Arch, and
+stable trails Arch by a week or two. His packages are built daily against the
+newest Arch, so on stable or rc a new GTK could need parts your channel
+doesn't have yet. Built here, it matches what you run, on every channel. A
+repo line in `/etc/pacman.conf` wouldn't last either: Omarchy rewrites that
+file when you switch channels, and blocks `pacman -Syu`.
+
+After every `omarchy update`, the hook compares your channel's gtk4 with the
+installed one. When the channel moved, it builds the patch for the new
+version. If that fails, it installs Omarchy's own gtk4 instead, so nothing is
+left pinned or holding updates back, and remembers the gtk4 version and
+SaneAspect's latest commit. It tries again only when one of them changes.
 
 Surfaces follow Omarchy's own Qt palette (`qtengine.colors.tpl`): window
 chrome, header bars, sidebars and dialogs on `dark_background`; lists, text
@@ -280,9 +290,10 @@ Chroma also holds the family shortcuts:
 ```
 
 `uninstall.sh --yes` removes the hook, the generated themes and CSS block,
-puts back the settings and GNOME values, removes the root links (with
-`sudo`), removes `adw-gtk-theme` only if this install pulled it in and
-nothing else needs it, then removes the plugin. Without `--yes` it asks about
+puts back the settings and GNOME values, removes the root links and the
+relay (with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
+removes `adw-gtk-theme` and `xsettingsd` only if this install pulled them in
+and nothing else needs them, then removes the plugin. Without `--yes` it asks about
 the package in the terminal. It leaves a small note at
 `~/.local/state/omarchy/chroma/uninstalled` that the next install reads and
 deletes; `wipe-all-family.sh --purge-tombstones` removes the notes too.
@@ -308,12 +319,8 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
   paints over.
 - [gtk4-live-css](https://github.com/saneaspect/gtk4-live-css) by SaneAspect:
   the GTK4 patch that makes open windows repaint, and the build script that
-  makes it. Chroma doesn't change either. What it adds is the Omarchy part:
-  it builds for the gtk4 your channel ships instead of the newest Arch,
-  rebuilds from an update hook instead of an extra repo in `pacman.conf`
-  (Omarchy rewrites that file), installs with `pacman -U` instead of the
-  `pacman -Syu` Omarchy blocks, and steps aside to stock gtk4 when the patch
-  doesn't fit yet.
+  makes it. Chroma uses both unchanged and adds the Omarchy part (see Live
+  GTK4, the Omarchy way).
 - [xsettingsd](https://github.com/derat/xsettingsd): the relay that tells
   open root apps about a theme switch.
 - [OMCP](https://github.com/btsouth/omarchy-omcp), the MCP desktop bridge,

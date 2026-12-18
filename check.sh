@@ -15,7 +15,7 @@ bad()  { printf 'FAIL %s\n' "$1"; fail=1; }
 # Hermetic apply against a temp theme.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/theme" "$tmp/gtk4" "$tmp/gtk3" "$tmp/state" "$tmp/stage" "$tmp/themes"
+mkdir -p "$tmp/theme" "$tmp/gtk4" "$tmp/gtk3" "$tmp/state" "$tmp/themes"
 cat >"$tmp/theme/colors.toml" <<'EOF'
 mode = "dark"
 accent = "#FF3D9A"
@@ -42,7 +42,6 @@ export CHROMA_GTK3_INI="$tmp/gtk3/settings.ini"
 export CHROMA_PACMAN_DB="$tmp/pacman-local"
 mkdir -p "$CHROMA_PACMAN_DB"
 export CHROMA_STATE_DIR="$tmp/state"
-export CHROMA_ROOT_STAGE="$tmp/stage"
 export CHROMA_THEMES_DIR="$tmp/themes"
 export CHROMA_NO_GSETTINGS=1
 export CHROMA_NO_ROOT=1
@@ -120,7 +119,6 @@ else
 fi
 grep -q 'chroma:managed' "$tmp/gtk4/settings.ini" && pass "gtk4 settings.ini" || bad "gtk4 settings.ini"
 [[ -f $tmp/state/state.json ]] && pass "state.json" || bad "state.json"
-[[ ! -e $tmp/stage ]] && pass "no root staging" || bad "no root staging"
 
 # Root GUIs are opt-in (install.sh --with-root). Without that link Chroma must
 # not touch root, even where sudo needs no password: a fake sudo that always
@@ -228,7 +226,6 @@ shopt -s nullglob
 leftovers=("$tmp/themes"/*-chroma-*)
 shopt -u nullglob
 ((${#leftovers[@]} == 0)) && pass "revert removes wrappers" || bad "revert leaves wrappers: ${leftovers[*]}"
-[[ ! -e $tmp/stage ]] && pass "revert clears root stage" || bad "revert leaves root stage"
 
 # Success stays quiet on stderr, and the hook keeps the full run in last-run.
 hookplugin="$tmp/hookplugin"
@@ -366,7 +363,7 @@ make_ini_fixture() {
   local f
   f=$(mktemp -d)
   mkdir -p "$f/theme" "$f/gtk4css" "$f/gtk3css" "$f/gtk4ini" "$f/gtk3ini" \
-    "$f/state" "$f/stage" "$f/themes"
+    "$f/state" "$f/themes"
   cp "$tmp/theme/colors.toml" "$f/theme/colors.toml"
   for d in gtk4ini gtk3ini; do
     cat >"$f/$d/settings.ini" <<'EOF'
@@ -388,7 +385,6 @@ apply_ini_fixture() {
   CHROMA_GTK4_INI="$f/gtk4ini/settings.ini" \
   CHROMA_GTK3_INI="$f/gtk3ini/settings.ini" \
   CHROMA_STATE_DIR="$f/state" \
-  CHROMA_ROOT_STAGE="$f/stage" \
   CHROMA_THEMES_DIR="$f/themes" \
   CHROMA_QT_ENV_FILE="$f/environment.d/99-chroma-qt.conf" \
   "$here/bin/chroma-apply" --no-restart --no-root "$@"

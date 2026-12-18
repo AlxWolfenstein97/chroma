@@ -247,7 +247,7 @@ if (( ! need_root || root_done )); then
 else
   mkdir -p "$state" 2>/dev/null && touch "$state/root-linked" 2>/dev/null || true
 fi
-rm -f "$state/armed-theme-hook" "$state/armed-style-menu" 2>/dev/null || true
+rm -f "$state/armed-theme-hook" 2>/dev/null || true
 
 note "done — no chroma hook/CSS blocks left"
 if (( assume_yes )); then
