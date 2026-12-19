@@ -63,4 +63,16 @@ for theme in sorted((root / "themes").iterdir()):
             off.append(f"{gtk} {defines[gtk]} (Qt {role} {want})")
     fail |= bool(off)
     print(("FAIL " if off else "ok  ") + f"{theme.name}: " + ("; ".join(off) or f"{len(PAIRS)} roles match Qt"))
+
+# Fonts: apps reading settings.ini (X11, root) get Omarchy's interface font,
+# the one qtengine gives Qt, not the terminal font.
+import json, os  # noqa: E401,E402
+qt_cfg = json.loads((root / "config/qtengine/config.json").read_text())["theme"]["font"]
+want = f"{qt_cfg['family']} {qt_cfg['size']}"
+os.environ["OMARCHY_PATH"] = str(root)
+os.environ["HOME"] = "/nonexistent"
+chroma.subprocess.run = lambda *a, **k: (_ for _ in ()).throw(OSError("no gsettings"))
+got = chroma.current_font()
+print(("ok  " if got == want else "FAIL ") + f"font without gsettings: {got} (Qt {want})")
+fail |= got != want
 sys.exit(fail)

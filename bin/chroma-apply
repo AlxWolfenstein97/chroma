@@ -714,17 +714,9 @@ def pick_gtk_theme(mode: str) -> str:
 
 
 def current_font() -> str:
-    try:
-        out = subprocess.run(
-            ["omarchy", "font", "current"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        if out.returncode == 0 and out.stdout.strip():
-            return f"{out.stdout.strip()} 11"
-    except (OSError, subprocess.TimeoutExpired):
-        pass
+    """The interface font native GTK apps use (GNOME's font-name), for apps
+    that read settings.ini instead: X11 and root apps. Omarchy sets no GTK
+    font, so without gsettings fall back to the one it gives Qt."""
     try:
         out = subprocess.run(
             ["gsettings", "get", "org.gnome.desktop.interface", "font-name"],
@@ -736,8 +728,19 @@ def current_font() -> str:
             return out.stdout.strip().strip("'")
     except (OSError, subprocess.TimeoutExpired):
         pass
-    return "Adwaita Sans 11"
+    return qt_font()
 
+
+def qt_font() -> str:
+    """Omarchy's qtengine interface font, as "Family size"."""
+    for path in (Path.home() / ".config/qtengine/config.json",
+                 Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "config/qtengine/config.json"):
+        try:
+            font = json.loads(path.read_text())["theme"]["font"]
+            return f"{font['family']} {font['size']}"
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return "Adwaita Sans 11"
 
 INI_MARKER = "# chroma:managed"
 INI_KEYS = ("gtk-theme-name", "gtk-application-prefer-dark-theme", "gtk-font-name")
@@ -1037,8 +1040,24 @@ XSETTINGS_CONF = _env_path(
 )
 
 
+def button_layout() -> str | None:
+    """GNOME's window-button layout, which Omarchy sets to ":" (none) at
+    first run. Wayland GTK reads it from gsettings; X11 GTK only through
+    XSETTINGS."""
+    try:
+        out = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.wm.preferences", "button-layout"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    value = out.stdout.strip().strip("'")
+    return value if out.returncode == 0 and re.fullmatch(r"[a-z,:]*", value) else None
+
+
 def xsettings_sync() -> str:
-    """Hand the GTK3 theme name and font to xsettingsd (install --with-root).
+    """Hand the GTK3 theme name, font and window buttons to xsettingsd
+    (install --with-root).
 
     Root apps run on X11, and X11 GTK only hears about a new theme through
     XSETTINGS: with this, open root windows repaint on a switch like the rest.
@@ -1061,6 +1080,9 @@ def xsettings_sync() -> str:
         text += f'Gtk/FontName "{keys["gtk-font-name"]}"\n'
     if keys.get("gtk-icon-theme-name"):
         text += f'Net/IconThemeName "{keys["gtk-icon-theme-name"]}"\n'
+    layout = button_layout()
+    if layout is not None:
+        text += f'Gtk/DecorationLayout "{layout}"\n'
     try:
         changed = XSETTINGS_CONF.read_text() != text
     except OSError:

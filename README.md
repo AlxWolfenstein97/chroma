@@ -187,7 +187,9 @@ before it's written.
   That's what makes GTK3 live.
 - **Three keys in `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini`:**
   `gtk-theme-name`, `gtk-application-prefer-dark-theme` and `gtk-font-name`.
-  Other keys stay. Their old values are saved in
+  The font is your interface font (GNOME's `font-name`, else the one
+  Omarchy gives Qt, Adwaita Sans 11), so X11 and root apps, which read this
+  file, match the rest. Other keys stay. Their old values are saved in
   `~/.local/state/omarchy/chroma/state.json` before the first write, so
   removal puts them back; if that save fails, the files aren't touched.
 - **Two GNOME settings:** `color-scheme` and `gtk-theme`, with the old values

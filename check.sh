@@ -627,7 +627,7 @@ fi
 real_root="${CHROMA_REAL_OMARCHY:-/usr/share/omarchy}"
 if [[ -f $real_root/default/themed/qtengine.colors.tpl ]]; then
   if out=$(python3 "$here/tests/qt_parity.py" "$here/bin/chroma-apply" "$real_root" 2>&1); then
-    pass "GTK matches Omarchy's Qt colors in every stock theme ($(grep -c '^ok' <<<"$out") themes)"
+    pass "GTK matches Omarchy's Qt colors in every stock theme, and its font ($(grep -c '^ok' <<<"$out") checks)"
   else
     grep '^FAIL' <<<"$out" || printf '%s\n' "$out" | tail -5
     bad "GTK and Qt colors"
