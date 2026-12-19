@@ -69,9 +69,6 @@ ask_pkg_drop() {
         req=$(pacman -Qi python-numpy 2>/dev/null | awk -F': ' '/^Required By/{print $2}')
         note "  pacman Required By: ${req:-none}"
         ;;
-      terminus-font)
-        note "terminus-font — console faces (Omarchy 4.6 ships it)"
-        ;;
       adw-gtk-theme)
         note "adw-gtk-theme — GTK theme Chroma paints over"
         ;;
