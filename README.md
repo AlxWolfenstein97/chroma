@@ -155,18 +155,11 @@ Appearance picker to preview it in every theme:
 [OmaVT](https://github.com/AlxWolfenstein97/omavt) (the text console),
 [OmaHud](https://github.com/AlxWolfenstein97/omahud) (MangoHud) and
 [OmaOffice](https://github.com/AlxWolfenstein97/omaoffice) (LibreOffice's page).
-[OmaWeb](https://github.com/AlxWolfenstein97/omaweb) themes websites, and
-[OmaMenu](https://github.com/AlxWolfenstein97/omamenu) adds a menu to the bar.
-None of them needs another.
-
-Other people's plugins that already do the job, gladly:
-
-- [Omacord](https://github.com/ASwenia/omacord): Vesktop / Vencord Discord
-  follows Omarchy themes live.
-- [Steam Theme Sync](https://github.com/Lik1ch/omarchy-steam-theme-sync): the
-  Steam client follows Omarchy themes live.
-  Both look their best on dark themes; on light ones a few spots are still
-  hard to read, so your mileage may vary.
+[OmaWeb](https://github.com/AlxWolfenstein97/omaweb) themes websites,
+[OmaSteam](https://github.com/AlxWolfenstein97/omasteam) Steam and
+[OmaChat](https://github.com/AlxWolfenstein97/omachat) Discord, and
+[OmaMenu](https://github.com/AlxWolfenstein97/omamenu) makes long names in the
+menu scroll. None of them needs another.
 
 <details>
 <summary><strong>How it works</strong> (for marketplace review and the curious)</summary>
