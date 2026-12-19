@@ -88,6 +88,9 @@ links if you made them (asking for your password).
 
 ## Good to know
 
+- **Updating:** `omarchy plugin update` brings the newest version;
+  `omarchy update` doesn't update plugins. There's nothing to run after:
+  the shell reloads its plugins and Chroma picks up from there.
 - **A blink during a switch.** Omarchy sets plain Adwaita just before Chroma
   runs, and Chroma replaces it about 0.15 seconds later. Open GTK3 windows can
   show stock gray for that moment.
