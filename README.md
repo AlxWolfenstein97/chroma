@@ -259,14 +259,19 @@ generated theme. GTK3 then only changes on the next launch.
 
 ### Contrast
 
-`tests/contrast.py` checks every stock Omarchy theme: text on the window,
-list, header bar, sidebar, card, dialog and popover, and the label on accent,
-destructive, success, warning and error buttons must all reach 4.5:1 (WCAG
-AA). Labels use the theme's own background or foreground, whichever reads
-better, and only fall back to black or white when neither reaches 4.5:1, as
-stock libadwaita does. Catppuccin's GTK port is archived and was a whole
-theme of its own, so there's nothing color-for-color to compare against. CI
-runs it on every push.
+Catppuccin's GTK port is archived and was a whole theme of its own, so the
+reference for GTK is Omarchy's own Qt colors: GTK and Qt apps should look
+alike. `tests/qt_parity.py` reads Omarchy's Qt template and checks, in every
+stock theme, that GTK's window, list, card, header bar, sidebar, popover,
+accent and status colors land on the same roles.
+
+`tests/contrast.py` checks readability in every stock theme: text on the
+window, list, header bar, sidebar, card, dialog and popover, and the label on
+destructive, success, warning and error buttons must reach 4.5:1 (WCAG AA).
+Labels use the theme's own background or foreground, whichever reads better,
+and only fall back to black or white when neither does, as stock libadwaita
+does. Accent buttons carry the background, as in Qt, which must reach 3:1,
+the floor for bold labels. CI runs both on every push.
 
 ### Setup, consent and removal
 

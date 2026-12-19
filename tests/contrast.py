@@ -4,8 +4,9 @@ readable (WCAG AA, 4.5:1) in every stock Omarchy theme.
 Catppuccin's GTK port is archived and was a full theme fork rather than a
 color mapping, so there is no slot-for-slot reference for GTK; this checks
 the structure instead. Checked: text on window, list (view), header bar,
-sidebar, card, dialog and popover, and the label on accent, destructive,
-success, warning and error buttons, plus the GTK3 suggested-action button
+sidebar, card, dialog and popover, and the label on destructive, success,
+warning and error buttons (4.5:1); the label on accent buttons, which
+follows Omarchy's Qt colors (3:1, the bold button-label floor); plus the GTK3 suggested-action button
 (Print, Save, OK) in its normal, hover and pressed shades (3:1, the bold
 button-label floor). Not checked: the theme's accent and red
 used as text on the window, which are each theme's own colors.
@@ -34,7 +35,8 @@ for theme in sorted(Path(sys.argv[2]).iterdir()):
     low = []
     for fg, bg in PAIRS:
         ratio = chroma.contrast_ratio(defines[fg], defines[bg])
-        if ratio < chroma.MIN_TEXT_CONTRAST:
+        floor = chroma.MIN_LABEL_CONTRAST if fg == "accent_fg_color" else chroma.MIN_TEXT_CONTRAST
+        if ratio < floor:
             low.append(f"{fg} on {bg} {ratio:.1f}:1")
     # GTK3 suggested-action buttons (Print, Save, OK): adw-gtk3 hardcodes
     # white text and lightens the fill; Chroma's extra CSS must swap in

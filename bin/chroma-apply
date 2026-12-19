@@ -151,6 +151,7 @@ def contrast_ratio(a: str, b: str) -> float:
 
 # WCAG AA for normal text.
 MIN_TEXT_CONTRAST = 4.5
+MIN_LABEL_CONTRAST = 3.0  # bold button labels (WCAG large text)
 
 
 def on_color(base: str, candidates: list[str]) -> tuple[str, float]:
@@ -236,7 +237,13 @@ def build_palette(t):
     sidebar_bg = window_bg
 
     fg = t["foreground"]
-    on_accent, separation = on_color(t["accent"], [t["background"], t["foreground"]])
+    # Omarchy's Qt colors put the background on the accent; GTK does too when
+    # that holds the bold-label floor, so both toolkits look the same.
+    if contrast_ratio(t["background"], t["accent"]) >= MIN_LABEL_CONTRAST:
+        on_accent = t["background"]
+        separation = round(contrast_ratio(on_accent, t["accent"]), 1)
+    else:
+        on_accent, separation = on_color(t["accent"], [t["background"], t["foreground"]])
     shade = "rgba(0, 0, 0, 0.36)" if dark else "rgba(0, 0, 6, 0.07)"
     border = mix(window_bg, fg, 0.18 if dark else 0.22)
 

@@ -623,6 +623,19 @@ else
   printf 'skip GTK text contrast (no Omarchy themes at %s)\n' "$real_themes"
 fi
 
+# GTK and Qt look alike: Chroma's GTK roles against Omarchy's Qt template.
+real_root="${CHROMA_REAL_OMARCHY:-/usr/share/omarchy}"
+if [[ -f $real_root/default/themed/qtengine.colors.tpl ]]; then
+  if out=$(python3 "$here/tests/qt_parity.py" "$here/bin/chroma-apply" "$real_root" 2>&1); then
+    pass "GTK matches Omarchy's Qt colors in every stock theme ($(grep -c '^ok' <<<"$out") themes)"
+  else
+    grep '^FAIL' <<<"$out" || printf '%s\n' "$out" | tail -5
+    bad "GTK and Qt colors"
+  fi
+else
+  printf 'skip GTK/Qt parity (no Qt template at %s)\n' "$real_root"
+fi
+
 # Omarchy's Glassy windows mode appends its own marked @import block to the
 # same gtk-4.0/gtk.css. Apply and revert must leave it exactly as it is.
 "$here/bin/chroma-apply" --no-restart --no-root >/dev/null
