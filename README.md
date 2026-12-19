@@ -147,19 +147,18 @@ Chroma and OmaWeb have no entry: they simply follow every theme switch.
 
 ## Siblings
 
-Chroma covers GTK as a whole. The others each cover one app, with an
-Appearance picker to preview it in every theme:
-[OmaOBS](https://github.com/AlxWolfenstein97/omaobs) (OBS Studio),
-[OmaCursor](https://github.com/AlxWolfenstein97/omacursor) (the mouse pointer),
+Same idea for other parts of the desktop, one plugin each:
 [OmaBoot](https://github.com/AlxWolfenstein97/omaboot) (the Limine boot menu),
 [OmaVT](https://github.com/AlxWolfenstein97/omavt) (the text console),
-[OmaHud](https://github.com/AlxWolfenstein97/omahud) (MangoHud) and
-[OmaOffice](https://github.com/AlxWolfenstein97/omaoffice) (LibreOffice's page).
-[OmaWeb](https://github.com/AlxWolfenstein97/omaweb) themes websites,
-[OmaSteam](https://github.com/AlxWolfenstein97/omasteam) Steam and
-[OmaChat](https://github.com/AlxWolfenstein97/omachat) Discord, and
+[OmaOBS](https://github.com/AlxWolfenstein97/omaobs) (OBS Studio),
+[OmaOffice](https://github.com/AlxWolfenstein97/omaoffice) (LibreOffice),
+[OmaHud](https://github.com/AlxWolfenstein97/omahud) (MangoHud),
+[OmaCursor](https://github.com/AlxWolfenstein97/omacursor) (the mouse
+pointer), [OmaWeb](https://github.com/AlxWolfenstein97/omaweb) (websites),
+[OmaSteam](https://github.com/AlxWolfenstein97/omasteam) (Steam) and
+[OmaChat](https://github.com/AlxWolfenstein97/omachat) (Discord).
 [OmaMenu](https://github.com/AlxWolfenstein97/omamenu) makes long names in the
-menu scroll. None of them needs another.
+Omarchy menu scroll. None of them needs another.
 
 <details>
 <summary><strong>How it works</strong> (for marketplace review and the curious)</summary>

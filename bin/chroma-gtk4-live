@@ -35,7 +35,7 @@ elevate() {
   command sudo -- "$@"
 }
 
-channel_version() { [[ -n ${CHROMA_GTK4_CHANNEL_VERSION:-} ]] && { echo "$CHROMA_GTK4_CHANNEL_VERSION"; return; }; LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(/^[^:]*: */, ""); print; exit}'; }
+channel_version() { LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(/^[^:]*: */, ""); print; exit}'; }
 live_version() { pacman -Q gtk4-live-css 2>/dev/null | awk '{print $2}'; }
 
 build() {
