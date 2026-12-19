@@ -25,7 +25,7 @@ for arg in "$@"; do
 done
 
 base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
-plugins=(chroma omacursor omaobs omahud omaboot omavt omaoffice)
+plugins=(chroma omacursor omaobs omahud omaboot omavt omaoffice omasteam omachat)
 
 # plugin → packages that install.sh may pull
 declare -A pkgs_for=(
@@ -36,7 +36,9 @@ declare -A pkgs_for=(
   [omaboot]="python-pillow"
   [omavt]="python-pillow"
   [omaoffice]="python-pillow"
+  [omachat]="dart-sass"
 )
+# OmaSteam's Millennium comes from the AUR: its own install.sh adds it.
 
 installed=()
 for p in "${plugins[@]}"; do
