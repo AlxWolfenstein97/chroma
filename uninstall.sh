@@ -10,6 +10,7 @@ for arg in "$@"; do
 done
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$here/bin/oma-update-notice" --disarm io.github.alxwolfenstein97.chroma >/dev/null 2>&1 || true
 plugin_id="io.github.alxwolfenstein97.chroma"
 state="$HOME/.local/state/omarchy/chroma"
 

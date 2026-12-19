@@ -88,9 +88,16 @@ links if you made them (asking for your password).
 
 ## Good to know
 
-- **Updating:** `omarchy plugin update` brings the newest version;
-  `omarchy update` doesn't update plugins. There's nothing to run after:
-  the shell reloads its plugins and Chroma picks up from there.
+- **Updating:** `omarchy update` doesn't update plugins; `omarchy plugin
+  update` does. So none slips by, the end of `omarchy update` tells you
+  (in the terminal and as a notification) when Chroma or my other plugins
+  have a newer version. It only looks, from a post-update hook at
+  `~/.config/omarchy/hooks/post-update.d/io.github.alxwolfenstein97.chroma-update-notice`.
+  On its own, after `omarchy update`, Chroma rebuilds the GTK4 live patch
+  when your channel's GTK moved; Chroma's code is what `omarchy plugin
+  update` brings.
+  After updating there's nothing to run: the shell reloads its plugins and
+  Chroma picks up from there.
 - **A blink during a switch.** Omarchy sets plain Adwaita just before Chroma
   runs, and Chroma replaces it about 0.15 seconds later. Open GTK3 windows can
   show stock gray for that moment.
