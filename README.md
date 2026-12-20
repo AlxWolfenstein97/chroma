@@ -88,6 +88,10 @@ links if you made them (asking for your password).
 
 ## Good to know
 
+- **No theme of its own.** The other plugins can keep a different theme than
+  your desktop; Chroma always follows it, because GTK apps sit right next to
+  Omarchy's own Qt apps, terminal and shell, and should look like one desktop.
+  The boot menu and console only change when you pick, so they can differ too.
 - **Updating:** `omarchy update` doesn't update plugins; `omarchy plugin
   update` does. So none slips by, the end of `omarchy update` tells you
   (in the terminal and as a notification) when Chroma or my other plugins
