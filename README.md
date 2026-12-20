@@ -125,7 +125,7 @@ What actually tipped me into building these was a theme that already looked *goo
 
 Omarchy 4 baked agents, skills and docs into the distro, and DHH's tagline moved toward *Beautiful, Fun & Agentic Linux*. With that tooling in place, those Noctalia-era ideas got Omarchy-fied: one plugin per thing, reading the same `colors.toml`, converting where needed, and working across every theme by design.
 
-It does double duty, too. Each plugin follows Catppuccin's own port for its app, and Omarchy ships Catppuccin themes, so pick one and you get the whole-system Catppuccin I had under Noctalia: automatic, live on the desktop, nothing done by hand. Switch to any other Omarchy theme, or one you build, and the same plugins follow that instead.
+It does double duty, too, and goes further than my Noctalia setup did: LibreOffice, Steam and the web are themed properly now, and it reaches downstairs to the boot menu and the console, picked by hand with your password but never by editing files yourself. Each plugin follows Catppuccin's own port for its app, and Omarchy ships Catppuccin themes, so pick one and you get whole-system Catppuccin: automatic, live on the desktop, nothing done by hand. Switch to any other Omarchy theme, or one you build, and every part follows that instead, downstairs included.
 
 The [plugin marketplace](https://plugins.omarchy.org/) feels a bit like a game workshop, except you're modding the system, not a game. I assumed someone else would fill gaps like these first; contributing anyway has been fun, and a concrete way to learn what "plugins run unsandboxed code" means (bootloader colors teach you "you can touch everything" real quick).
 
