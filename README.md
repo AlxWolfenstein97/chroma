@@ -31,13 +31,14 @@ terminal. It asks for your password:
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/install.sh --with-root
 ```
 
-Root apps then follow your theme live, like the rest, with no password on
-later switches. It's off unless you ask for it, because of what it trades:
-root's GTK folders become links to yours, and GTK 3 can load code modules
-named in `~/.config/gtk-3.0/settings.ini`, a file you own. So anything that
-can write files as you could get code run as root the next time you open a
-root GTK app. If that worries you more than stock-looking root apps, leave
-it off. Uninstalling puts root's own folders back.
+Root apps then follow your theme, like the rest, with no password on later
+switches. Root never reads its settings from your folders: a small checker,
+installed root-owned, copies your theme name, dark preference, font, icons
+and cursor, and Chroma's color rules, into root's own folders on every
+switch, on top of the system's own base theme. Anything else, such as GTK's
+code modules, images or imports, is dropped, so a file you own can change
+colors in root apps and nothing more. Uninstalling removes the checker and
+puts root's own folders back.
 
 ## Use it
 
@@ -215,16 +216,22 @@ before it's written.
   `Adwaita` earlier in the same switch; Chroma replaces it with its own
   theme's name. Apps built on libhandy only re-read when `color-scheme`
   changes, so after a palette change Chroma flips it once and back.
-- **Only with `--with-root`:** links from `/root/.config/gtk-3.0`,
-  `/root/.config/gtk-4.0` and `/root/.local/share/themes` to yours, made by
-  single `sudo` commands inside `/root`, from a terminal only (never
-  `pkexec`, never a script). What root had there is kept as
-  `*.chroma-prelink` and put back on uninstall. Root apps draw through X11,
-  which only hears about a new theme from an XSETTINGS relay, so it also adds
-  [xsettingsd](https://github.com/derat/xsettingsd) (asking first) as the user
-  service `chroma-xsettingsd`, fed from `~/.config/chroma/xsettingsd.conf`
-  with the GTK3 theme name and font on every switch. Root GTK4 apps need no
-  relay: they read the same linked `gtk.css`.
+- **Only with `--with-root`:** the checker `/usr/local/lib/chroma/chroma-root-sync`
+  (a root-owned copy of `bin/chroma-root-sync`), the system units
+  `chroma-root-sync.path`, which watches your `~/.config/gtk-{3,4}.0`
+  settings and `gtk.css`, and `chroma-root-sync.service`, which runs the
+  checker locked down (no network, read-only system, writes only under
+  `/root/.config` and `/root/.local/share`). It writes
+  `/root/.config/gtk-{3,4}.0` and `/root/.local/share/themes/*-chroma-[ab]`.
+  Set up by single `sudo` commands from a terminal only (never `pkexec`).
+  What root had in its gtk folders is kept as `*.chroma-prelink` and put back
+  on uninstall; links an older Chroma made are replaced. Root apps draw
+  through X11, which only hears about a new theme from an XSETTINGS relay, so
+  it also adds [xsettingsd](https://github.com/derat/xsettingsd) (asking
+  first) as the user service `chroma-xsettingsd`, fed from
+  `~/.config/chroma/xsettingsd.conf` with the GTK3 theme name and font on
+  every switch. A Chroma update that changes the checker says so; re-run
+  `install.sh --with-root` to install it.
 - **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
   `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
   `~/.cache/chroma/gtk4-live`.
@@ -238,9 +245,9 @@ channel ships. Arch's gtk4 recipe, which his script builds from, is pinned
 the same way: one checked commit per gtk4 version, and his script only sees a
 local copy holding that one. A gtk4 version Chroma hasn't checked yet isn't
 built until Chroma is updated. A weekly GitHub job says when his repo moves
-or Arch tags a new gtk4; the pins move only after a look at the change. Only the debug package and link-time
-optimization are switched off: they took four fifths of the build time and
-the package doesn't use them. Root does three single steps from a terminal:
+or Arch tags a new gtk4; the pins move only after a look at the change.
+Only the debug package and link-time optimization are switched off: they
+took four fifths of the build time and the package doesn't use them. Root does three single steps from a terminal:
 install the build tools, install the package with `pacman -U`, remove the
 build tools again.
 
@@ -309,14 +316,14 @@ only restores the hook if you agreed to it and never installs packages.
 Chroma also holds the family shortcuts:
 
 ```sh
-# set up every installed sibling (add --with-root for the root links above)
+# set up every installed sibling (add --with-root for the root copies above)
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/arm-all-family.sh
 # run every installed sibling's uninstall.sh --yes
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/wipe-all-family.sh
 ```
 
 `uninstall.sh --yes` removes the hook, the generated themes and CSS block,
-puts back the settings and GNOME values, removes the root links and the
+puts back the settings and GNOME values, removes the root copies and the
 relay (with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
 removes `adw-gtk-theme` and `xsettingsd` only if this install pulled them in
 and nothing else needs them, then removes the plugin. Without `--yes` it asks about

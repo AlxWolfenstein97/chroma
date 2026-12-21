@@ -156,7 +156,7 @@ fi
 
 need_root=0
 root_done=0
-[[ -f $state/root-linked ]] && need_root=1
+[[ -f $state/root-linked || -f $state/root-synced ]] && need_root=1
 [[ -f $state/root-teardown-pending ]] && need_root=1
 [[ -f /etc/sudoers.d/chroma-sync-root ]] && need_root=1
 
@@ -164,7 +164,8 @@ root_done=0
 
 # Remember root flag + package ledger before state wipe.
 root_linked=0
-[[ -f $state/root-linked || -f $state/root-teardown-pending ]] && root_linked=1
+[[ -f $state/root-linked || -f $state/root-synced || -f $state/root-teardown-pending ]] && root_linked=1
+[[ -f /etc/systemd/system/chroma-root-sync.path ]] && root_linked=1
 need_root=$root_linked
 [[ -f /etc/sudoers.d/chroma-sync-root ]] && need_root=1
 mapfile -t pkgs_we_pulled < <(grep -v '^[[:space:]]*$' "$state/pkgs-installed" 2>/dev/null || true)
@@ -199,11 +200,29 @@ unlink_root_one() {
   fi
 }
 
+# Root's checked copies: only a folder the copy marked as its own goes, and
+# root's own (kept as *.chroma-prelink) comes back.
+remove_root_copy_one() {
+  local dest=$1
+  elevate test -e "$dest/.chroma-root-sync" || return 0
+  elevate rm -rf -- "$dest" || return 1
+  if elevate test -e "$dest.chroma-prelink"; then
+    elevate mv -T -- "$dest.chroma-prelink" "$dest" || return 1
+  fi
+}
+
 root_teardown() {
   (( need_root )) || return 0
   note "removing root chroma wiring (password once — sudo on TTY)"
   root_done=0
   if elevate true \
+    && { ! elevate test -e /etc/systemd/system/chroma-root-sync.path \
+         || elevate systemctl disable --now chroma-root-sync.path; } \
+    && elevate rm -f -- /etc/systemd/system/chroma-root-sync.path /etc/systemd/system/chroma-root-sync.service \
+    && elevate systemctl daemon-reload \
+    && elevate rm -rf -- /usr/local/lib/chroma \
+    && remove_root_copy_one /root/.config/gtk-3.0 \
+    && remove_root_copy_one /root/.config/gtk-4.0 \
     && unlink_root_one /root/.config/gtk-3.0 \
     && unlink_root_one /root/.config/gtk-4.0 \
     && unlink_root_one /root/.config/qt6ct \
@@ -241,7 +260,7 @@ fi
 # Keep the note while root still has links to you (teardown failed or
 # couldn't ask), so the next uninstall from a terminal finishes it.
 if (( ! need_root || root_done )); then
-  rm -f "$state/root-linked" "$state/root-teardown-pending" 2>/dev/null || true
+  rm -f "$state/root-linked" "$state/root-synced" "$state/root-teardown-pending" 2>/dev/null || true
 else
   mkdir -p "$state" 2>/dev/null && touch "$state/root-linked" 2>/dev/null || true
 fi

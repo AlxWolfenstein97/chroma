@@ -7,7 +7,7 @@ Writes:
                                      generated GTK3 theme (Chroma block
                                      appended to a copy of adw-gtk3/Adwaita)
   ~/.config/gtk-{3,4}.0/settings.ini theme / prefer-dark / font
-  ~/.local/share/chroma/root-sync/   staging for root apps
+  (root copies: bin/chroma-root-sync, installed root-owned by --with-root)
   ~/.local/state/omarchy/chroma/state.json
 
 GTK3 is themed live: the active theme name points at a generated wrapper
@@ -22,7 +22,7 @@ files.  The only Qt work here is pruning a Chroma-owned legacy
 
 Also sets GNOME color-scheme + gtk-theme (preferring adw-gtk3 when installed),
 and reports whether root GUIs (BleachBit-as-root) share the palette, which
-they do only after the one-time `install.sh --with-root` link. Chroma never
+they do only after the one-time `install.sh --with-root`. Chroma never
 elevates on its own.
 
 Exit: 0 applied/reverted; 3 nothing applied (bad theme input).
@@ -1264,22 +1264,24 @@ def restart_apps(kill_portal: bool = True):
 
 def try_sync_root() -> str:
     """Root theming status. Root GUIs (sudo / pkexec BleachBit) are themed only
-    when you opted in with `install.sh --with-root`, which links
-    /root/.config/gtk-* and /root/.local/share/themes to yours once, so every
-    apply reaches them with no further elevation. Chroma never runs sudo on its
-    own, even where sudo needs no password."""
+    when you opted in with `install.sh --with-root`, which installs a
+    root-owned checker that copies your settings and colors into root's own
+    folders on every switch. Chroma never runs sudo on its own."""
     if NO_ROOT:
         return "skipped"
-    linked = STATE_DIR / "root-linked"
-    if not linked.exists():
+    if (STATE_DIR / "root-linked").exists():
+        # Older Chroma linked root's folders to yours; --with-root replaces them.
+        return "old-links"
+    if not (STATE_DIR / "root-synced").exists():
         return "not-linked"
+    installed = Path("/usr/local/lib/chroma/chroma-root-sync")
+    ours = Path(__file__).resolve().parent / "chroma-root-sync"
     try:
-        marker = linked.read_text(encoding="utf-8")
+        if installed.read_bytes() != ours.read_bytes():
+            return "copy-outdated"
     except OSError:
-        marker = ""
-    # Older link-root installs lack the themes symlink; root GTK apps would not
-    # find generated wrapper themes. Ask for a one-time re-link.
-    return "linked" if "themes" in marker else "needs-link"
+        return "copy-missing"
+    return "synced"
 
 
 def do_revert() -> int:

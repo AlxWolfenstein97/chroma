@@ -1,0 +1,264 @@
+#!/usr/bin/python3 -I
+"""Chroma's root copy: root GTK apps follow your theme without reading your files.
+
+Installed root-owned by `install.sh --with-root` as
+/usr/local/lib/chroma/chroma-root-sync and started by a system path unit
+whenever your GTK settings change. It never runs from your home.
+
+It reads your GTK settings and Chroma's color block as untrusted text and
+writes root-owned copies that hold only what's checked:
+
+  /root/.config/gtk-{3,4}.0/settings.ini   a short list of keys (theme name,
+                                           dark preference, font, icons,
+                                           cursor); never gtk-modules
+  /root/.config/gtk-4.0/gtk.css            colors only, from Chroma's block
+  /root/.local/share/themes/<name>         the system's own base theme from
+                                           /usr/share/themes plus colors only
+
+Anything that doesn't fit the checks is dropped, so a file you (or anything
+running as you) write can change colors in root apps and nothing else.
+
+  chroma-root-sync USER          sync once
+  chroma-root-sync --check-css   filter stdin to stdout (for tests)
+"""
+from __future__ import annotations
+
+import os
+import pwd
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+BEGIN = "/* >>> chroma:managed >>> generated from the active Omarchy theme; edits inside this block are overwritten */"
+END = "/* <<< chroma:managed <<< */"
+ROOT_BEGIN = "/* >>> chroma:root-copy >>> checked colors from Chroma; rewritten on every switch */"
+ROOT_END = "/* <<< chroma:root-copy <<< */"
+MARKER = ".chroma-root-sync"
+MAX_READ = 1 << 20
+
+SYSTEM_THEMES = Path("/usr/share/themes")
+ROOT_HOME = Path(os.environ.get("CHROMA_ROOT_HOME", "/root"))
+
+SETTINGS = {
+    "gtk-theme-name": re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"),
+    "gtk-icon-theme-name": re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"),
+    "gtk-cursor-theme-name": re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"),
+    "gtk-cursor-theme-size": re.compile(r"[0-9]{1,3}"),
+    "gtk-font-name": re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._,-]{0,79}"),
+    "gtk-application-prefer-dark-theme": re.compile(r"0|1|true|false"),
+}
+
+PROPS = re.compile(
+    r"(color|background|background-color|border(-(top|right|bottom|left))?(-color)?"
+    r"|outline(-color)?|caret-color|box-shadow|text-shadow)"
+)
+VALUE = re.compile(r"[#\w\s.,()%@-]{1,200}")
+NAME = re.compile(r"[\w-]{1,64}")
+SELECTOR = re.compile(r"[\w\s,.:>#*()+~-]{1,400}")
+
+
+def value_ok(v: str) -> bool:
+    return bool(VALUE.fullmatch(v)) and "url" not in v.lower()
+
+
+def filter_css(text: str) -> tuple[str, int]:
+    """Keep @define-color lines and rules whose declarations are all colors.
+    Returns (css, statements dropped)."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    out, dropped, i, n = [], 0, 0, len(text)
+    while i < n:
+        while i < n and text[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        if text.startswith("@define-color", i):
+            j = text.find(";", i)
+            if j < 0:
+                dropped += 1
+                break
+            parts = text[i:j].split(None, 2)
+            if len(parts) == 3 and NAME.fullmatch(parts[1]) and value_ok(parts[2].strip()):
+                out.append(f"@define-color {parts[1]} {parts[2].strip()};")
+            else:
+                dropped += 1
+            i = j + 1
+            continue
+        lb = text.find("{", i)
+        rb = text.find("}", lb + 1) if lb >= 0 else -1
+        semi = text.find(";", i)
+        if lb < 0 or rb < 0 or (0 <= semi < lb):
+            # A stray statement (@import, @keyframes, anything else): skip it.
+            dropped += 1
+            i = (semi + 1) if 0 <= semi and (lb < 0 or semi < lb) else (rb + 1 if rb >= 0 else n)
+            continue
+        sel = " ".join(text[i:lb].split())
+        body = text[lb + 1:rb]
+        i = rb + 1
+        if "{" in body or not SELECTOR.fullmatch(sel) or sel.startswith("@"):
+            dropped += 1
+            if "{" in body:  # a nested block: skip to its outer end
+                depth = body.count("{") - body.count("}")
+                while depth > 0 and i < n:
+                    depth += {"{": 1, "}": -1}.get(text[i], 0)
+                    i += 1
+            continue
+        decls = []
+        ok = True
+        for d in body.split(";"):
+            if not d.strip():
+                continue
+            prop, sep, val = d.partition(":")
+            prop, val = prop.strip(), val.strip()
+            if not sep or not PROPS.fullmatch(prop) or not value_ok(val):
+                ok = False
+                break
+            decls.append(f"{prop}: {val};")
+        if ok and decls:
+            out.append(f"{sel} {{ {' '.join(decls)} }}")
+        else:
+            dropped += 1
+    return "\n".join(out) + ("\n" if out else ""), dropped
+
+
+def filter_settings(text: str) -> str:
+    keep = {}
+    for line in text.splitlines():
+        key, sep, val = line.partition("=")
+        key, val = key.strip(), val.strip()
+        if sep and key in SETTINGS and SETTINGS[key].fullmatch(val):
+            keep[key] = val
+    body = "".join(f"{k}={v}\n" for k, v in keep.items())
+    return "# chroma:root-copy (checked keys only)\n[Settings]\n" + body
+
+
+def managed_block(text: str) -> str:
+    a, b = text.find(BEGIN), text.find(END)
+    return text[a + len(BEGIN):b] if 0 <= a < b else ""
+
+
+def read_user(path: Path, home: Path, uid: int) -> str:
+    """A regular file of the user's under their home, not through a link."""
+    real = os.path.realpath(path)
+    if not real.startswith(str(home) + "/"):
+        return ""
+    try:
+        fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return ""
+    try:
+        st = os.fstat(fd)
+        if not (st.st_mode & 0o170000 == 0o100000) or st.st_uid not in (uid, 0):
+            return ""
+        return os.read(fd, MAX_READ).decode("utf-8", "replace")
+    finally:
+        os.close(fd)
+
+
+def write_root(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        os.fchmod(fd, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def owned_dir(path: Path) -> None:
+    """Root's gtk-N.0 folder, marked as this copy's (the uninstaller only
+    removes a marked one)."""
+    if path.is_symlink():
+        path.unlink()
+    path.mkdir(parents=True, exist_ok=True, mode=0o755)
+    (path / MARKER).touch()
+
+
+def sync_theme(name: str, block: str, themes: Path) -> str:
+    m = re.fullmatch(r"(.+)-chroma-[ab]", name)
+    if not m:
+        return "theme kept (not a Chroma theme)"
+    base = SYSTEM_THEMES / m.group(1) / "gtk-3.0"
+    if not base.is_dir() or not os.path.realpath(base).startswith(str(SYSTEM_THEMES) + "/"):
+        return f"no system theme {m.group(1)}"
+    if themes.is_symlink():
+        themes.unlink()
+    themes.mkdir(parents=True, exist_ok=True, mode=0o755)
+    css, dropped = filter_css(block)
+    target = themes / name
+    tmp = Path(tempfile.mkdtemp(dir=themes, prefix=f".{name}."))
+    try:
+        os.chmod(tmp, 0o755)
+        shutil.copytree(base, tmp / "gtk-3.0", symlinks=True)
+        for f in sorted((tmp / "gtk-3.0").glob("*.css")) or [tmp / "gtk-3.0" / "gtk.css"]:
+            old = f.read_text(encoding="utf-8") if f.exists() else ""
+            f.write_text(old.rstrip("\n") + f"\n\n{ROOT_BEGIN}\n{css}{ROOT_END}\n", encoding="utf-8")
+        (tmp / MARKER).touch()
+        if target.exists():
+            shutil.rmtree(target)
+        os.replace(tmp, target)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    for old in themes.glob("*-chroma-[ab]"):
+        if old.name != name and (old / MARKER).exists():
+            shutil.rmtree(old, ignore_errors=True)
+    return f"theme {name}" + (f" ({dropped} unchecked rule(s) dropped)" if dropped else "")
+
+
+def main(argv: list[str]) -> int:
+    if argv[1:] == ["--check-css"]:
+        css, dropped = filter_css(sys.stdin.read())
+        sys.stdout.write(css)
+        print(f"dropped {dropped}", file=sys.stderr)
+        return 0
+    if len(argv) != 2:
+        print(__doc__.strip().splitlines()[-2].strip(), file=sys.stderr)
+        return 2
+    try:
+        pw = pwd.getpwnam(argv[1])
+    except KeyError:
+        print(f"chroma-root-sync: no user {argv[1]}", file=sys.stderr)
+        return 2
+    if pw.pw_uid == 0:
+        print("chroma-root-sync: give the desktop account, not root", file=sys.stderr)
+        return 2
+    home, uid = Path(os.path.realpath(pw.pw_dir)), pw.pw_uid
+    os.umask(0o022)
+    g3 = read_user(home / ".config/gtk-3.0/settings.ini", home, uid)
+    g4 = read_user(home / ".config/gtk-4.0/settings.ini", home, uid)
+    css4 = read_user(home / ".config/gtk-4.0/gtk.css", home, uid)
+
+    for d in ("gtk-3.0", "gtk-4.0"):
+        owned_dir(ROOT_HOME / ".config" / d)
+    write_root(ROOT_HOME / ".config/gtk-3.0/settings.ini", filter_settings(g3))
+    write_root(ROOT_HOME / ".config/gtk-4.0/settings.ini", filter_settings(g4))
+    css, dropped4 = filter_css(managed_block(css4))
+    write_root(ROOT_HOME / ".config/gtk-4.0/gtk.css", f"{ROOT_BEGIN}\n{css}{ROOT_END}\n")
+
+    name = next((l.split("=", 1)[1].strip() for l in filter_settings(g3).splitlines()
+                 if l.startswith("gtk-theme-name=")), "")
+    theme = "no theme name"
+    if name:
+        wrapper = home / ".local/share/themes" / name / "gtk-3.0" / "gtk.css"
+        theme = sync_theme(name, managed_block(read_user(wrapper, home, uid)),
+                           ROOT_HOME / ".local/share/themes")
+    print(f"chroma-root-sync: {theme}; gtk4 colors"
+          + (f" ({dropped4} unchecked rule(s) dropped)" if dropped4 else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

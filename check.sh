@@ -137,7 +137,19 @@ grep -q '"status": "not-linked"' "$tmp/state/state.json" && pass "root reported 
   && pass "no pkexec" || bad "pkexec in install/uninstall"
 ! grep -nE 'elevate +(/bin/)?(ba)?sh\b|sudo[^#]*\b(bash|sh) -c' "$here/install.sh" "$here/uninstall.sh" | grep -q . \
   && pass "no shell handed to sudo" || bad "a shell is handed to sudo"
-[[ ! -e $here/bin/chroma-link-root ]] && pass "no script runs as root" || bad "chroma-link-root is back"
+[[ ! -e $here/bin/chroma-link-root ]] && pass "no script from your home runs as root" || bad "chroma-link-root is back"
+grep -q '^ExecStart=$root_lib/chroma-root-sync ' "$here/install.sh" && ! grep -q 'ExecStart=$here' "$here/install.sh" \
+  && pass "root's checker runs only from its root-owned copy" || bad "root's checker runs from the plugin folder"
+out=$(printf '%s\n' '@define-color a #fff;' '@import url("x.css");' 'w { background-image: url("x.png"); }' \
+  '.ok { color: #000; }' '@define-color b url(x);' '* { -gtk-icon-source: -gtk-icontheme("x"); }' \
+  | "$here/bin/chroma-root-sync" --check-css 2>/dev/null)
+[[ $out == $'@define-color a #fff;\n.ok { color: #000; }' ]] \
+  && pass "root copy keeps colors only" || bad "root copy filter ($out)"
+out=$(printf '[Settings]\ngtk-theme-name=x-chroma-a\ngtk-modules=evil\n' | python3 -c 'import sys,importlib.util as u
+s=u.spec_from_loader("rs",loader=None); import types; m=types.ModuleType("rs")
+exec(open(sys.argv[1]).read().split("def main(")[0], m.__dict__); print(m.filter_settings(sys.stdin.read()))' "$here/bin/chroma-root-sync")
+grep -q 'gtk-theme-name=x-chroma-a' <<<"$out" && ! grep -q modules <<<"$out" \
+  && pass "root copy never takes gtk-modules" || bad "root copy settings filter ($out)"
 for f in install.sh uninstall.sh; do
   out=$(bash -c "$(sed -n '/^elevate() {/,/^}/p' "$here/$f"); elevate true; echo \$?" </dev/null 2>&1)
   [[ $out == 126 ]] && pass "$f: no terminal, no sudo" || bad "$f: elevate ran without a terminal ($out)"

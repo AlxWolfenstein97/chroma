@@ -5,7 +5,7 @@
 # Flags:
 #   --yes         answer yes to everything (what arm-all-family passes)
 #   --quiet       the shell service: restore what's armed; no package installs
-#   --with-root   root apps follow too: links root's GTK folders to yours and
+#   --with-root   root apps follow too, from root-owned checked copies, and
 #                 adds the xsettingsd relay (sudo, from a terminal)
 #
 set -euo pipefail
@@ -317,59 +317,113 @@ elif (( ! arm_theme_hook )); then
   note "GTK apply skipped until theme-set hook is armed"
 fi
 
-# ---------------------------------------------------------------- root link
-# Root's GTK folders become links to yours, so apps run as root (BleachBit
-# through pkexec or sudo) follow every theme switch, light/dark and your GTK
-# settings with no password per switch. The risk, in the README: GTK 3 can
-# load modules named in ~/.config/gtk-3.0/settings.ini, so anything able to
-# write there as you can have code run as root the next time a root GTK app
-# starts. That's why it's opt-in.
-#
-# Every root step is one command inside /root, where nothing of yours can
-# swap a path; your folders are only the links' targets. What root had is
-# kept as *.chroma-prelink and put back by the uninstaller.
-link_root_one() {
-  local dest=$1 src=$2 backup
-  [[ $(elevate readlink -- "$dest" 2>/dev/null) == "$src" ]] && return 0
-  if elevate test -L "$dest"; then
-    elevate rm -f -- "$dest" || return 1
-  elif elevate test -e "$dest"; then
-    backup="$dest.chroma-prelink"
-    elevate test -e "$backup" && backup+=".$(date +%Y%m%d%H%M%S)"
-    elevate mv -T -- "$dest" "$backup" || return 1
-    note "kept root's own $dest as $backup"
+# ---------------------------------------------------------------- root copy
+# Apps run as root (BleachBit through pkexec or sudo) follow your theme from
+# root-owned copies, never from your files: a small checker, installed
+# root-owned in /usr/local/lib/chroma, is started by a system path unit when
+# your GTK settings change. It copies only a short list of settings (never
+# gtk-modules) and color rules, on top of the system's own base theme. What
+# root had in its gtk folders is kept as *.chroma-prelink and put back by the
+# uninstaller. Every root step is one command, from a terminal only.
+root_lib=/usr/local/lib/chroma
+root_units=(chroma-root-sync.path chroma-root-sync.service)
+
+# Older Chroma linked root's folders to yours: take those links out.
+unlink_old_root_one() {
+  local dest=$1 cur
+  cur=$(elevate readlink -- "$dest" 2>/dev/null) || return 0
+  [[ $cur == "$HOME"/* ]] || return 0
+  elevate rm -f -- "$dest" || return 1
+  if elevate test -e "$dest.chroma-prelink"; then
+    elevate mv -T -- "$dest.chroma-prelink" "$dest" || return 1
   fi
-  elevate ln -sT -- "$src" "$dest"
 }
 
-link_root() {
-  # Your side first, as you, so nothing in your home is made by root.
-  mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0" \
-    "$HOME/.local/share/themes" "$state" || return 1
-  elevate mkdir -p -- /root/.config /root/.local/share || return 1
-  link_root_one /root/.config/gtk-3.0 "$HOME/.config/gtk-3.0" || return 1
-  link_root_one /root/.config/gtk-4.0 "$HOME/.config/gtk-4.0" || return 1
-  link_root_one /root/.local/share/themes "$HOME/.local/share/themes" || return 1
-  printf 'symlinks /root/.config/{gtk-3.0,gtk-4.0} and /root/.local/share/themes → %s/…\n' \
-    "$HOME" >"$state/root-linked"
+# Root's own gtk folder, if it has one, is kept aside for the uninstaller.
+keep_root_own() {
+  local dest=$1 backup
+  elevate test -e "$dest/.chroma-root-sync" && return 0
+  elevate test -e "$dest" || return 0
+  backup="$dest.chroma-prelink"
+  elevate test -e "$backup" && backup+=".$(date +%Y%m%d%H%M%S)"
+  elevate mv -T -- "$dest" "$backup" || return 1
+  note "kept root's own $dest as $backup"
+}
+
+sync_root() {
+  local tmpd user
+  user=$(id -un)
+  tmpd=$(mktemp -d) || return 1
+  cat >"$tmpd/chroma-root-sync.service" <<UNIT
+# chroma:managed
+[Unit]
+Description=Chroma: root GTK apps follow $user's theme (checked copies)
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=$root_lib/chroma-root-sync $user
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/root/.config /root/.local/share
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+UNIT
+  cat >"$tmpd/chroma-root-sync.path" <<UNIT
+# chroma:managed
+[Unit]
+Description=Chroma: watch $user's GTK settings for root apps
+
+[Path]
+PathChanged=$HOME/.config/gtk-3.0/settings.ini
+PathChanged=$HOME/.config/gtk-4.0/settings.ini
+PathChanged=$HOME/.config/gtk-4.0/gtk.css
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  elevate install -D -m 0755 -o root -g root -- "$here/bin/chroma-root-sync" "$root_lib/chroma-root-sync" \
+    && elevate install -m 0644 -o root -g root -- "$tmpd/chroma-root-sync.service" "$tmpd/chroma-root-sync.path" /etc/systemd/system/ \
+    && unlink_old_root_one /root/.config/gtk-3.0 \
+    && unlink_old_root_one /root/.config/gtk-4.0 \
+    && unlink_old_root_one /root/.local/share/themes \
+    && keep_root_own /root/.config/gtk-3.0 \
+    && keep_root_own /root/.config/gtk-4.0 \
+    && elevate mkdir -p -- /root/.config /root/.local/share/themes \
+    && elevate systemctl daemon-reload \
+    && elevate systemctl enable --now chroma-root-sync.path \
+    && elevate systemctl start chroma-root-sync.service
+  local rc=$?
+  rm -rf "$tmpd"
+  (( rc == 0 )) || return 1
+  rm -f "$state/root-linked"
+  printf 'root-owned copies from %s, refreshed by chroma-root-sync.path\n' "$root_lib/chroma-root-sync" \
+    >"$state/root-synced"
 }
 
 # Optional — after apply so user GTK dirs already exist. Failure must not
 # abort GTK arming (arm-all continues either way).
 if (( with_root )); then
-  if [[ -f $state/root-linked ]] && grep -q 'themes' "$state/root-linked"; then
-    note "root already linked ($state/root-linked)"
+  if [[ -f $state/root-synced && -f $root_lib/chroma-root-sync ]] \
+    && [[ "$(<"$here/bin/chroma-root-sync")" == "$(<"$root_lib/chroma-root-sync")" ]]; then
+    note "root copies already set up ($state/root-synced)"
   else
-    note "linking /root config + themes dirs to yours (password once — sudo on TTY)"
-    if link_root; then
-      note "root linked"
+    note "setting up root's checked copies (password once — sudo on TTY)"
+    if sync_root; then
+      note "root apps follow your theme from root-owned copies"
     else
-      warn "root link failed — GTK theming still armed; re-run: $here/install.sh --with-root"
+      warn "root setup failed — GTK theming still armed; re-run: $here/install.sh --with-root"
     fi
   fi
   # Root apps run on X11, which only hears about a new theme through
   # XSETTINGS: a small user service relays Chroma's theme name and font.
-  if [[ -f $state/root-linked ]] && pull_pkgs xsettingsd; then
+  if [[ -f $state/root-synced ]] && pull_pkgs xsettingsd; then
     unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
     mkdir -p "$unit_dir"
     cat >"$unit_dir/chroma-xsettingsd.service" <<UNIT
@@ -393,7 +447,9 @@ UNIT
     note "open root apps now repaint on theme switches"
   fi
 else
-  if [[ ! -f $state/root-linked ]]; then
+  if [[ -f $state/root-linked ]]; then
+    warn "root's GTK folders still link to yours (older Chroma); run once from a terminal: $here/install.sh --with-root"
+  elif [[ ! -f $state/root-synced ]]; then
     note "root apps: run '$here/install.sh --with-root' once to theme sudo/pkexec BleachBit"
   fi
 fi
