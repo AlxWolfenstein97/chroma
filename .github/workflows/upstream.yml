@@ -29,3 +29,20 @@ jobs:
             echo "::notice::gtk4-live-css moved past the pin: read the change, then move sane_commit in bin/chroma-gtk4-live"
             exit 1
           fi
+      - name: Arch's gtk4 recipes Chroma hasn't checked
+        if: ${{ !cancelled() }}
+        run: |
+          newest=$(git ls-remote --tags --refs https://gitlab.archlinux.org/archlinux/packaging/packages/gtk4.git \
+            | sed 's|.*refs/tags/||' | grep -E '^[0-9]+-[0-9.]+-[0-9]+$' | sort -V | tail -3)
+          missing=0
+          for tag in $newest; do
+            ver="${tag%%-*}:${tag#*-}"
+            if grep -qF "[$ver]=" bin/chroma-gtk4-live; then
+              echo "- gtk4 $ver: pinned" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- gtk4 $ver: **not pinned yet**" >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice::Arch tagged gtk4 $ver: check its recipe, then add it to arch_recipe in bin/chroma-gtk4-live"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ]

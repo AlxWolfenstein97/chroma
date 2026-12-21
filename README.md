@@ -234,8 +234,11 @@ before it's written.
 `chroma-gtk4-live` runs SaneAspect's own `build.sh`, unchanged, from one exact
 commit of his repo that Chroma was checked against (it checks out that commit
 and confirms it before running anything), for the gtk4 version your Omarchy
-channel ships. A weekly GitHub job says when his repo moves past that commit;
-the pin moves only after a look at the change. Only the debug package and link-time
+channel ships. Arch's gtk4 recipe, which his script builds from, is pinned
+the same way: one checked commit per gtk4 version, and his script only sees a
+local copy holding that one. A gtk4 version Chroma hasn't checked yet isn't
+built until Chroma is updated. A weekly GitHub job says when his repo moves
+or Arch tags a new gtk4; the pins move only after a look at the change. Only the debug package and link-time
 optimization are switched off: they took four fifths of the build time and
 the package doesn't use them. Root does three single steps from a terminal:
 install the build tools, install the package with `pacman -U`, remove the

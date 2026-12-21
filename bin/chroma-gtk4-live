@@ -25,6 +25,19 @@ sane=https://github.com/saneaspect/gtk4-live-css
 # this commit's build.sh ever runs; a weekly GitHub job says when upstream
 # moves past it, and the pin moves only after a look at the change.
 sane_commit=f78205e8a4898ece1d9102ce965bf130accec0c3
+# Arch's gtk4 recipe (its packaging repo), one checked commit per gtk4
+# version. build.sh checks out the version's tag itself, so it only ever sees
+# a local copy that holds that one tag on that one commit. A gtk4 version not
+# listed here isn't built until Chroma is updated; the weekly GitHub job says
+# when Arch tags one.
+arch_repo=https://gitlab.archlinux.org/archlinux/packaging/packages/gtk4.git
+declare -A arch_recipe=(
+  [1:4.24.0-1]=c564b73d7dfc911eff11a744d6f5692ff45f447a
+  [1:4.24.0-2]=b6d4bac038b78b4016dc06b94ad6203ed159aa3f
+  [1:4.24.1-1]=2c89ef8d24b22da6f2fb9e37bb6dab0dbffdf62a
+  [1:4.24.2-1]=00154e38a331113b225df6ca885263add813ad3b
+  [1:4.25.1-1]=dcc05623847d9b253e596812a644ab6d7a08a1ac
+)
 work="${XDG_CACHE_HOME:-$HOME/.cache}/chroma/gtk4-live"
 hook="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/hooks/post-update.d/chroma-gtk4-live"
 self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -43,7 +56,7 @@ channel_version() { LC_ALL=C pacman -Si gtk4 2>/dev/null | awk '/^Version/ {sub(
 live_version() { pacman -Q gtk4-live-css 2>/dev/null | awk '{print $2}'; }
 
 build() {
-  local ver=$1 tag epoch pkgver pkgrel missing=() deps=() pkg start rc
+  local ver=$1 tag epoch pkgver pkgrel recipe missing=() deps=() pkg start rc
   tag=${ver/:/-}
   epoch=${ver%%:*}; [[ $ver == *:* ]] || epoch=0
   pkgver=${ver#*:}; pkgver=${pkgver%-*}
@@ -62,20 +75,34 @@ build() {
     warn "SaneAspect's repo isn't at the checked commit $sane_commit; nothing built"
     return 1
   fi
-  [[ -d $work/src/arch/.git ]] || git clone -q \
-    https://gitlab.archlinux.org/archlinux/packaging/packages/gtk4.git "$work/src/arch" || return 1
-  git -C "$work/src/arch" fetch -q --tags origin || return 1
-  if ! git -C "$work/src/arch" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    warn "Arch has no gtk4 packaging tag $tag (your channel's gtk4 $ver); nothing built"
+  recipe=${arch_recipe[$ver]:-}
+  if [[ -z $recipe ]]; then
+    warn "Chroma hasn't checked Arch's gtk4 $ver recipe yet; nothing built (omarchy plugin update, then try again)"
     return 1
   fi
+  # A local copy of Arch's recipe holding only this version's tag, on the
+  # checked commit; build.sh's own fetch reads from it and nothing else.
+  [[ -d $work/recipe.git ]] || git init -q --bare "$work/recipe.git" || return 1
+  git -C "$work/recipe.git" fetch -q --no-tags "$arch_repo" "+refs/tags/$tag:refs/upstream/$tag" || {
+    warn "couldn't fetch Arch's gtk4 recipe $tag"; return 1; }
+  if [[ $(git -C "$work/recipe.git" rev-parse "refs/upstream/$tag^{commit}") != "$recipe" ]]; then
+    warn "Arch's gtk4 recipe $tag isn't on the checked commit $recipe; nothing built"
+    return 1
+  fi
+  git -C "$work/recipe.git" for-each-ref --format='delete %(refname)' refs/tags | git -C "$work/recipe.git" update-ref --stdin
+  git -C "$work/recipe.git" update-ref "refs/tags/$tag" "$recipe" || return 1
+  if [[ ! -d $work/src/arch/.git ]]; then
+    git clone -q --no-checkout "$work/recipe.git" "$work/src/arch" || return 1
+  fi
+  git -C "$work/src/arch" remote set-url origin "$work/recipe.git" || return 1
+  git -C "$work/src/arch" tag -l | xargs -r git -C "$work/src/arch" tag -d >/dev/null
 
   # build.sh builds the version its PKGBUILD names: name the channel's.
   sed -i -E "s/^epoch=.*/epoch=$epoch/;s/^pkgver=.*/pkgver=$pkgver/;s/^pkgrel=.*/pkgrel=$pkgrel/" \
     "$work/src/PKGBUILD"
 
   # The build tools gtk4 needs that aren't installed yet, from its own recipe.
-  mapfile -t deps < <(git -C "$work/src/arch" show "$tag:PKGBUILD" |
+  mapfile -t deps < <(git -C "$work/recipe.git" show "$recipe:PKGBUILD" |
     sed -n '/^makedepends=(/,/)/p;/^depends=(/,/)/p' |
     sed -E 's/^[a-z]+=\(//;s/\)//;s/#.*//' | tr -s ' \t' '\n' | tr -d "'\"" | sed -E 's/[<>=].*//' | grep -E '^[a-z0-9@._+-]+$')
   mapfile -t missing < <(pacman -T -- "${deps[@]}" 2>/dev/null | sed -E 's/[<>=].*//')
@@ -92,6 +119,10 @@ build() {
   (cd "$work/src" && MAKEPKG_CONF="$work/makepkg.conf" ./build.sh) >"$work/build.log" 2>&1
   rc=$?
   pkg=$(ls -1 "$work"/src/gtk4-live-css-*.pkg.tar.zst 2>/dev/null | grep -v -- '-debug-' | tail -1)
+  if (( rc == 0 )) && [[ $(git -C "$work/src/arch" rev-parse HEAD) != "$recipe" ]]; then
+    warn "the build used another gtk4 recipe than the checked commit $recipe; not installed"
+    rc=1; pkg=
+  fi
   if (( rc == 0 )) && [[ -n $pkg ]]; then
     note "built in $(( (SECONDS - start) / 60 ))m $(( (SECONDS - start) % 60 ))s"
     elevate pacman -U --noconfirm --ask=4 -- "$pkg" || rc=1
