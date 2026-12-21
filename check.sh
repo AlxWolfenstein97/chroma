@@ -707,6 +707,16 @@ grep -q 'reload-or-restart xs.service' "$tmp/xs-systemctl" 2>/dev/null \
 grep -q 'chroma:managed' "$here/install.sh" && grep -q 'disable --now chroma-xsettingsd' "$here/uninstall.sh" \
   && pass "xsettings: uninstall removes the service" || bad "xsettings: uninstall leaves the service"
 
+python3 "$here/tests/atomic_write_links.py" "$here/tools/omakit.py" >/dev/null \
+  && pass "omakit atomic_write: links kept, permissions kept" || bad "omakit atomic_write keeps links and permissions"
+
+# The family update notice (the same file in every plugin): opt-in, own hooks only.
+if bash "$here/tests/update-notice.sh" >"$tmp/update-notice.log" 2>&1; then
+  pass "update notice: opt-in, leaves other hooks alone"
+else
+  cat "$tmp/update-notice.log"; bad "update notice"
+fi
+
 if (( fail )); then
   echo "chroma check: FAILED"
   exit 1

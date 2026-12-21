@@ -13,7 +13,7 @@
 # a week or two). A package built against the newest Arch can need newer parts
 # than your channel has. Built here, it matches what you run, on any channel.
 #
-# SaneAspect's build.sh runs as you, unchanged, pinned to the channel's gtk4
+# SaneAspect's build.sh runs as you, unchanged, at a pinned commit (below), for the channel's gtk4
 # version; only the debug package and link-time optimization are switched off
 # (they took four fifths of the build time and the package doesn't need them).
 # Root does three single steps, from a terminal: install the build tools,
@@ -21,6 +21,10 @@
 set -uo pipefail
 
 sane=https://github.com/saneaspect/gtk4-live-css
+# The exact commit of SaneAspect's repo that Chroma was checked against. Only
+# this commit's build.sh ever runs; a weekly GitHub job says when upstream
+# moves past it, and the pin moves only after a look at the change.
+sane_commit=f78205e8a4898ece1d9102ce965bf130accec0c3
 work="${XDG_CACHE_HOME:-$HOME/.cache}/chroma/gtk4-live"
 hook="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/hooks/post-update.d/chroma-gtk4-live"
 self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -46,11 +50,17 @@ build() {
   pkgrel=${ver##*-}
   mkdir -p "$work" || return 1
 
-  if [[ -d $work/src/.git ]]; then
-    git -C "$work/src" fetch -q origin && git -C "$work/src" reset -q --hard origin/HEAD || return 1
-  else
+  if [[ ! -d $work/src/.git ]]; then
     rm -rf "$work/src"
-    git clone -q "$sane" "$work/src" || return 1
+    git clone -q --no-checkout "$sane" "$work/src" || return 1
+  fi
+  git -C "$work/src" cat-file -e "$sane_commit^{commit}" 2>/dev/null \
+    || git -C "$work/src" fetch -q origin "$sane_commit" || git -C "$work/src" fetch -q origin || return 1
+  git -C "$work/src" checkout -q --force --detach "$sane_commit" || return 1
+  git -C "$work/src" clean -qfdx -e arch || return 1
+  if [[ $(git -C "$work/src" rev-parse HEAD) != "$sane_commit" ]]; then
+    warn "SaneAspect's repo isn't at the checked commit $sane_commit; nothing built"
+    return 1
   fi
   [[ -d $work/src/arch/.git ]] || git clone -q \
     https://gitlab.archlinux.org/archlinux/packaging/packages/gtk4.git "$work/src/arch" || return 1

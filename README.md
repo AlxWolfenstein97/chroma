@@ -97,6 +97,9 @@ links if you made them (asking for your password).
   (in the terminal and as a notification) when Chroma or my other plugins
   have a newer version. It only looks, from a post-update hook at
   `~/.config/omarchy/hooks/post-update.d/io.github.alxwolfenstein97.chroma-update-notice`.
+  `install.sh` asks first (`--yes` counts as yes); the quiet start-up never
+  turns it on by itself, and it leaves alone any hook of that name it didn't
+  write.
   On its own, after `omarchy update`, Chroma rebuilds the GTK4 live patch
   when your channel's GTK moved; Chroma's code is what `omarchy plugin
   update` brings.
@@ -228,8 +231,11 @@ before it's written.
 
 ### Live GTK4, the Omarchy way
 
-`chroma-gtk4-live` runs SaneAspect's own `build.sh`, unchanged, pinned to the
-gtk4 version your Omarchy channel ships. Only the debug package and link-time
+`chroma-gtk4-live` runs SaneAspect's own `build.sh`, unchanged, from one exact
+commit of his repo that Chroma was checked against (it checks out that commit
+and confirms it before running anything), for the gtk4 version your Omarchy
+channel ships. A weekly GitHub job says when his repo moves past that commit;
+the pin moves only after a look at the change. Only the debug package and link-time
 optimization are switched off: they took four fifths of the build time and
 the package doesn't use them. Root does three single steps from a terminal:
 install the build tools, install the package with `pacman -U`, remove the

@@ -18,3 +18,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tests/app_watch.py
+      - name: SaneAspect's gtk4-live-css past the pin
+        # Runs even when libadwaita changed above, so both show up.
+        if: ${{ !cancelled() }}
+        run: |
+          pin=$(sed -n 's/^sane_commit=//p' bin/chroma-gtk4-live)
+          head=$(git ls-remote https://github.com/saneaspect/gtk4-live-css HEAD | cut -f1)
+          echo "- gtk4-live-css: pinned \`${pin:0:7}\`, upstream \`${head:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$pin" != "$head" ]; then
+            echo "::notice::gtk4-live-css moved past the pin: read the change, then move sane_commit in bin/chroma-gtk4-live"
+            exit 1
+          fi
