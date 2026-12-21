@@ -322,6 +322,16 @@ theming GTK until you uninstall.
 bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/check.sh
 ```
 
+### The family's shared code
+
+`tools/omakit.py` is the code the picker plugins (OmaCursor, OmaVT, OmaBoot,
+OmaOBS, OmaHud, OmaOffice) have in common: reading `colors.toml`, finding
+themes, color math, safe file writes, the Extenders menu rows. Each of them
+ships its own copy so it installs alone. Chroma itself doesn't use it; it just
+keeps the original. `tools/sync-shared.sh` copies it out from your clones, and
+keeps OmaSteam's and OmaChat's `lib/roles.py` equal to OmaWeb's color recipe
+(`--check` only reports differences).
+
 ### Credits
 
 - [Noctalia](https://github.com/noctalia-dev/noctalia-shell): the theming
