@@ -6,7 +6,7 @@ name: upstream
 # `python3 tests/app_watch.py --update`, commit.
 on:
   schedule:
-    - cron: "23 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
+    - cron: "23 18 * * 2"   # Tuesdays 10 AM Pacific (11 AM in summer)
   workflow_dispatch:
 
 jobs:

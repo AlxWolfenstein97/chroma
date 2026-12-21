@@ -29,7 +29,7 @@ sync_one() { # <source> <plugin> <path in plugin>
 for plugin in omacursor omavt omaboot omaobs omahud omaoffice; do
   sync_one "$here/omakit.py" "$plugin" lib/omakit.py
 done
-for plugin in chroma omaboot omahud omamenu omaobs omaoffice; do
+for plugin in chroma omaboot omahud omamenu omaobs omaoffice omarchy-lock-sound omarchy-hev-suit-sound-hooks; do
   sync_one "$here/app_watch.py" "$plugin" tests/app_watch.py
 done
 roles="$work/omaweb/lib/omaweb/roles.py"
