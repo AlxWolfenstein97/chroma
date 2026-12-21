@@ -330,7 +330,10 @@ themes, color math, safe file writes, the Extenders menu rows. Each of them
 ships its own copy so it installs alone. Chroma itself doesn't use it; it just
 keeps the original. `tools/sync-shared.sh` copies it out from your clones, and
 keeps OmaSteam's and OmaChat's `lib/roles.py` equal to OmaWeb's color recipe
-(`--check` only reports differences).
+(`--check` only reports differences). `tools/app_watch.py` is the weekly
+check that an app hasn't added or dropped a color setting (OBS, MangoHud,
+Limine, LibreOffice, libadwaita for Chroma, Omarchy's menu for OmaMenu); each
+of those plugins carries a copy in `tests/` with its own `app-watch.txt`.
 
 ### Credits
 

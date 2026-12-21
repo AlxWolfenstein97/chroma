@@ -2,6 +2,7 @@
 # Keep the family's shared code identical in every plugin that ships a copy.
 #   omakit.py  source: this folder        -> lib/omakit.py in the picker plugins
 #   roles.py   source: OmaWeb's color recipe -> lib/roles.py in OmaSteam, OmaChat
+#   app_watch.py  source: this folder     -> tests/app_watch.py where there's a tests/app-watch.txt
 # Run it from your clones (all side by side, e.g. ~/Work/<repo>), or point
 # OMA_WORK at the folder that holds them. --check only reports copies that
 # differ (exit 1) and changes nothing. Commit and push each changed plugin.
@@ -27,6 +28,9 @@ sync_one() { # <source> <plugin> <path in plugin>
 
 for plugin in omacursor omavt omaboot omaobs omahud omaoffice; do
   sync_one "$here/omakit.py" "$plugin" lib/omakit.py
+done
+for plugin in chroma omaboot omahud omamenu omaobs omaoffice; do
+  sync_one "$here/app_watch.py" "$plugin" tests/app_watch.py
 done
 roles="$work/omaweb/lib/omaweb/roles.py"
 for plugin in omasteam omachat; do

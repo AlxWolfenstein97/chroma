@@ -1,0 +1,4 @@
+# App watch: see tests/app_watch.py. Tab-separated: name, url, pattern, [section].
+# libadwaita's named colors (GTK4 apps) and the old GTK names it still honors.
+libadwaita-colors	https://gitlab.gnome.org/api/v4/projects/GNOME%2Flibadwaita/repository/files/src%2Fstylesheet%2F_colors.scss/raw?ref=main	(?m)^\s*--([a-z0-9-]+):
+libadwaita-compat	https://gitlab.gnome.org/api/v4/projects/GNOME%2Flibadwaita/repository/files/src%2Fstylesheet%2F_compat-colors.scss/raw?ref=main	@define-color ([a-z_]+)

@@ -1,0 +1,20 @@
+name: upstream
+
+# Weekly: has libadwaita (the GTK4 apps' named colors) added or dropped something
+# (tests/app-watch.txt)? A change fails the run, so it shows up here and in
+# GitHub's mail. Then: color what's new in bin/chroma-apply or note it's fine, run check.sh,
+# `python3 tests/app_watch.py --update`, commit.
+on:
+  schedule:
+    - cron: "23 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
+  workflow_dispatch:
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Upstream's own files
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tests/app_watch.py
