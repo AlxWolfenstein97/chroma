@@ -5,8 +5,9 @@
 # Flags:
 #   --yes         answer yes to everything (what arm-all-family passes)
 #   --quiet       the shell service: restore what's armed; no package installs
-#   --with-root   root apps follow too, from root-owned checked copies, and
-#                 adds the xsettingsd relay (sudo, from a terminal)
+#   --with-root   root apps follow too, from root-owned checked copies (sudo,
+#                 from a terminal). Implied when an older Chroma linked root's
+#                 GTK folders to yours: those links have to go.
 #
 set -euo pipefail
 
@@ -92,6 +93,39 @@ fi
 
 
 mkdir -p "$hooks" "$state"
+
+# Before 1.3.36, --with-root linked root's GTK folders to yours, where GTK also
+# reads which modules to load. Any run from a terminal replaces the links with
+# the checked copies; the quiet start-up can't ask sudo, so it asks you to.
+(( ! quiet )) && [[ -f $state/root-linked ]] && with_root=1
+
+root_links_remind() {
+  local stamp="$runtime_dir/root-links-reminded"
+  [[ ! -e $stamp ]] && command -v omarchy-notification-send >/dev/null 2>&1 || return 0
+  if omarchy-notification-send --app-name Chroma -u critical --sticky -g "󰒃" \
+    "Chroma needs your password once" \
+    "An older version linked root's GTK folders to yours, so files in your home can run code in root apps. This replaces the links with checked copies." \
+    --action "Fix it" omarchy-launch-floating-terminal-with-presentation \
+    --with "$here/install.sh" --with-root >/dev/null 2>&1; then
+    mkdir -p "$runtime_dir" && : >"$stamp"
+  fi
+  return 0
+}
+
+# Chroma 1.3.24 to 1.3.36 ran an XSETTINGS relay as you so open root apps
+# repainted on a switch. GTK takes module names from XSETTINGS too, so root
+# apps shouldn't be handed one from your account: take it out, on any run.
+remove_xsettings_relay() {
+  local conf_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+  local unit="$conf_home/systemd/user/chroma-xsettingsd.service"
+  [[ -f $unit ]] && grep -q 'chroma:managed' "$unit" || return 0
+  systemctl --user disable --now chroma-xsettingsd.service >/dev/null 2>&1 || true
+  rm -f "$unit" "$conf_home/chroma/xsettingsd.conf"
+  rmdir "$conf_home/chroma" 2>/dev/null || true
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+  note "removed the XSETTINGS relay; root apps pick up a new theme when you open them"
+}
+remove_xsettings_relay
 
 # --- marketplace consent: theme-set hook is opt-in -----------
 # Quiet Service must not write user config unless previously armed.
@@ -194,7 +228,6 @@ pull_pkgs() {
   for pkg in "${missing[@]}"; do
     case $pkg in
       adw-gtk-theme) printf '  • %s — %s\n' "$pkg" 'GTK theme Chroma paints over' ;;
-      xsettingsd) printf '  • %s — %s\n' "$pkg" 'tells open root apps about theme switches' ;;
       *) printf '  • %s\n' "$pkg" ;;
     esac
   done
@@ -421,34 +454,10 @@ if (( with_root )); then
       warn "root setup failed — GTK theming still armed; re-run: $here/install.sh --with-root"
     fi
   fi
-  # Root apps run on X11, which only hears about a new theme through
-  # XSETTINGS: a small user service relays Chroma's theme name and font.
-  if [[ -f $state/root-synced ]] && pull_pkgs xsettingsd; then
-    unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-    mkdir -p "$unit_dir"
-    cat >"$unit_dir/chroma-xsettingsd.service" <<UNIT
-# chroma:managed
-[Unit]
-Description=Chroma: theme switches for X11 GTK apps (root apps included)
-PartOf=graphical-session.target
-After=graphical-session.target
-
-[Service]
-ExecStart=/usr/bin/xsettingsd -c %h/.config/chroma/xsettingsd.conf
-ExecReload=/bin/kill -HUP \$MAINPID
-Restart=on-failure
-
-[Install]
-WantedBy=graphical-session.target
-UNIT
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user enable chroma-xsettingsd.service >/dev/null 2>&1 || true
-    "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1 || true
-    note "open root apps now repaint on theme switches"
-  fi
 else
   if [[ -f $state/root-linked ]]; then
     warn "root's GTK folders still link to yours (older Chroma); run once from a terminal: $here/install.sh --with-root"
+    root_links_remind
   elif [[ ! -f $state/root-synced ]]; then
     note "root apps: run '$here/install.sh --with-root' once to theme sudo/pkexec BleachBit"
   fi

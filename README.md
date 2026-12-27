@@ -48,7 +48,7 @@ up:
 | Apps | When they change |
 |------|------------------|
 | GTK3 apps (BleachBit, Lutris, LibreOffice's toolbars) | Straight away, windows stay open |
-| Root GTK apps, with `--with-root` | Straight away |
+| Root GTK apps, with `--with-root` | Next time you open them |
 | GTK3 apps built on libhandy (GNOME Disks, Document Viewer) | Straight away |
 | GTK4 apps (Papers, Calendar, Text Editor, Loupe) | Next time you open them, or straight away with gtk4-live-css (below) |
 | Electron apps' light and dark | Straight away |
@@ -225,12 +225,13 @@ before it's written.
   `/root/.config/gtk-{3,4}.0` and `/root/.local/share/themes/*-chroma-[ab]`.
   Set up by single `sudo` commands from a terminal only (never `pkexec`).
   What root had in its gtk folders is kept as `*.chroma-prelink` and put back
-  on uninstall; links an older Chroma made are replaced. Root apps draw
-  through X11, which only hears about a new theme from an XSETTINGS relay, so
-  it also adds [xsettingsd](https://github.com/derat/xsettingsd) (asking
-  first) as the user service `chroma-xsettingsd`, fed from
-  `~/.config/chroma/xsettingsd.conf` with the GTK3 theme name and font on
-  every switch. A Chroma update that changes the checker says so; re-run
+  on uninstall; links an older Chroma made are replaced on the next
+  `install.sh` from a terminal, and until then a notification at login asks
+  for it. Root apps read these files when they start, so an open one keeps
+  its colors until you reopen it: the only way to tell it sooner is an
+  XSETTINGS relay run by your account, and GTK takes module names from
+  XSETTINGS too. Chroma 1.3.24 to 1.3.36 ran one; updating removes it.
+  A Chroma update that changes the checker says so; re-run
   `install.sh --with-root` to install it.
 - **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
   `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
@@ -323,10 +324,10 @@ Chroma also holds the family shortcuts:
 ```
 
 `uninstall.sh --yes` removes the hook, the generated themes and CSS block,
-puts back the settings and GNOME values, removes the root copies and the
-relay (with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
-removes `adw-gtk-theme` and `xsettingsd` only if this install pulled them in
-and nothing else needs them, then removes the plugin. Without `--yes` it asks about
+puts back the settings and GNOME values, removes the root copies
+(with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
+removes `adw-gtk-theme` (and an older Chroma's `xsettingsd`) only if this
+install pulled them in and nothing else needs them, then removes the plugin. Without `--yes` it asks about
 the package in the terminal. It leaves a small note at
 `~/.local/state/omarchy/chroma/uninstalled` that the next install reads and
 deletes; `wipe-all-family.sh --purge-tombstones` removes the notes too.
@@ -367,8 +368,6 @@ of those plugins carries a copy in `tests/` with its own `app-watch.txt`.
   the GTK4 patch that makes open windows repaint, and the build script that
   makes it. Chroma uses both unchanged and adds the Omarchy part (see Live
   GTK4, the Omarchy way).
-- [xsettingsd](https://github.com/derat/xsettingsd): the relay that tells
-  open root apps about a theme switch.
 - [OMCP](https://github.com/btsouth/omarchy-omcp), the MCP desktop bridge,
   helped build and check the preview.
 - [Omarchy](https://omarchy.org/): the theme pipeline, `theme-set` hooks, and

@@ -104,7 +104,7 @@ if hook_is_ours "$HOME/.config/omarchy/hooks/theme-set.d/chroma"; then
 elif [[ -f "$HOME/.config/omarchy/hooks/theme-set.d/chroma" ]]; then
   note "keeping $HOME/.config/omarchy/hooks/theme-set.d/chroma (not a Chroma hook)"
 fi
-# The XSETTINGS relay for root apps (install --with-root).
+# The XSETTINGS relay for root apps, if a Chroma before 1.3.37 left one.
 xs_unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/chroma-xsettingsd.service"
 if [[ -f $xs_unit ]] && grep -q 'chroma:managed' "$xs_unit"; then
   systemctl --user disable --now chroma-xsettingsd.service >/dev/null 2>&1 || true

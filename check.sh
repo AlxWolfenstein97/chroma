@@ -699,25 +699,31 @@ printf '#!/bin/bash\n"%s" sync\n' "$g" >"$hk"
 HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" bash "$here/uninstall.sh" </dev/null >/dev/null 2>&1
 [[ ! -e $hk && ! -e $tmp/gtk4-sudo ]] && pass "uninstall drops the gtk4 hook, no sudo without a terminal" || bad "uninstall: gtk4 hook left or sudo asked"
 
-# XSETTINGS relay (install --with-root): an apply hands the GTK3 theme name
-# and font to xsettingsd and reloads it; without the unit it stays off.
-xb="$tmp/xsbin"; mkdir -p "$xb"
-printf '#!/bin/sh\necho "$@" >>"%s/xs-systemctl"\n[ "$2" = is-active ] && exit 3\nexit 0\n' "$tmp" >"$xb/systemctl"
-printf '#!/bin/sh\nexit 0\n' >"$xb/gsettings"
-chmod +x "$xb/systemctl" "$xb/gsettings"
-PATH="$xb:$PATH" CHROMA_NO_GSETTINGS=0 CHROMA_XSETTINGS_UNIT="$tmp/xs.service" \
-  CHROMA_XSETTINGS_CONF="$tmp/xs/xsettingsd.conf" "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1
-[[ ! -e $tmp/xs/xsettingsd.conf ]] && pass "xsettings: off without the unit" || bad "xsettings: wrote a conf without the unit"
-touch "$tmp/xs.service"
-PATH="$xb:$PATH" CHROMA_NO_GSETTINGS=0 CHROMA_XSETTINGS_UNIT="$tmp/xs.service" \
-  CHROMA_XSETTINGS_CONF="$tmp/xs/xsettingsd.conf" "$here/bin/chroma-apply" --no-restart --no-root >/dev/null 2>&1
-t=$(sed -n 's/^gtk-theme-name=//p' "$CHROMA_GTK3_INI")
-grep -qxF "Net/ThemeName \"$t\"" "$tmp/xs/xsettingsd.conf" 2>/dev/null \
-  && pass "xsettings: theme name matches GTK3's ($t)" || bad "xsettings: conf theme doesn't match '$t'"
-grep -q 'reload-or-restart xs.service' "$tmp/xs-systemctl" 2>/dev/null \
-  && pass "xsettings: daemon reloaded" || bad "xsettings: no reload"
-grep -q 'chroma:managed' "$here/install.sh" && grep -q 'disable --now chroma-xsettingsd' "$here/uninstall.sh" \
-  && pass "xsettings: uninstall removes the service" || bad "xsettings: uninstall leaves the service"
+# Upgrades from an older --with-root, as the quiet start-up sees them: the
+# user-run XSETTINGS relay goes, a stranger's unit stays, and links in root's
+# folders bring up a notification (once), never sudo.
+ug="$tmp/upgrade"; ub="$tmp/upbin"; xu="$ug/.config/systemd/user/chroma-xsettingsd.service"
+mkdir -p "$ub" "$ug/.local/state/omarchy/chroma" "$ug/.config/chroma" "${xu%/*}" "$ug/run"
+for c in systemctl sudo omarchy-notification-send omarchy gsettings; do
+  printf '#!/bin/sh\necho "%s $*" >>"%s/up-calls"\nexit 0\n' "$c" "$tmp" >"$ub/$c"; chmod +x "$ub/$c"
+done
+touch "$ug/.local/state/omarchy/chroma/root-linked" "$ug/.config/chroma/xsettingsd.conf"
+printf '# chroma:managed\n[Service]\n' >"$xu"
+upgrade() { env -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$ug" XDG_RUNTIME_DIR="$ug/run" \
+  CHROMA_NO_GSETTINGS=1 PATH="$ub:$PATH" bash "$here/install.sh" --quiet </dev/null >/dev/null 2>&1; }
+upgrade
+[[ ! -e $xu && ! -e $ug/.config/chroma/xsettingsd.conf ]] && grep -q 'disable --now chroma-xsettingsd' "$tmp/up-calls" \
+  && pass "upgrade: the XSETTINGS relay is stopped and removed" || bad "upgrade: the XSETTINGS relay is left"
+upgrade
+[[ $(grep -c '^omarchy-notification-send .*--with-root' "$tmp/up-calls") == 1 ]] \
+  && pass "upgrade: old root links ask for the fix, once" || bad "upgrade: old root links go unmentioned"
+! grep -q '^sudo ' "$tmp/up-calls" && pass "upgrade: the quiet start-up never runs sudo" || bad "upgrade: quiet start-up ran sudo"
+printf '[Service]\n' >"$xu"; upgrade
+[[ -e $xu ]] && pass "upgrade: a unit that isn't Chroma's stays" || bad "upgrade: removed someone else's unit"
+grep -q 'root-linked \]\] && with_root=1' "$here/install.sh" \
+  && pass "upgrade: any install from a terminal replaces old root links" || bad "upgrade: plain install.sh leaves old root links"
+! grep -rqi 'xsettingsd -c' "$here/install.sh" "$here/bin" \
+  && pass "no XSETTINGS relay for root apps" || bad "an XSETTINGS relay is back"
 
 python3 "$here/tests/atomic_write_links.py" "$here/tools/omakit.py" >/dev/null \
   && pass "omakit atomic_write: links kept, permissions kept" || bad "omakit atomic_write keeps links and permissions"
