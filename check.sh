@@ -699,6 +699,9 @@ printf '#!/bin/bash\n"%s" sync\n' "$g" >"$hk"
 HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" bash "$here/uninstall.sh" </dev/null >/dev/null 2>&1
 [[ ! -e $hk && ! -e $tmp/gtk4-sudo ]] && pass "uninstall drops the gtk4 hook, no sudo without a terminal" || bad "uninstall: gtk4 hook left or sudo asked"
 
+grep -q 'src/arch" checkout -q --detach "$recipe"' "$g" \
+  && pass "gtk4-live: a first build has the recipe's files checked out" || bad "gtk4-live: a first build has no PKGBUILD"
+
 # Upgrades from an older --with-root, as the quiet start-up sees them: the
 # user-run XSETTINGS relay goes, a stranger's unit stays, and links in root's
 # folders bring up a notification (once), never sudo.
