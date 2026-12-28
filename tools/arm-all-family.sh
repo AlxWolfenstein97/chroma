@@ -3,8 +3,6 @@
 # already installed (you pick plugins yourself with `plugin add`):
 #   1. collect missing deps once → omarchy pkg add
 #   2. arm theme-set (--yes)
-#   3. only with --with-root: chroma --with-root (root GUI apps themed; read
-#      the risk in Chroma's README first)
 #
 # Privileged steps use sudo on a TTY (may ask a few passwords). GTK / Appearance /
 # cursors still arm if a root/SDDM step is declined.
@@ -16,13 +14,10 @@
 #   ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/arm-all-family.sh
 set -euo pipefail
 
-with_root=0
-for arg in "$@"; do
-  case $arg in
-    --with-root) with_root=1 ;;
-    *) printf 'arm-all-family: unknown option %s\n' "$arg" >&2; exit 2 ;;
-  esac
-done
+if (( $# )); then
+  printf 'arm-all-family: unknown option %s\n' "$1" >&2
+  exit 2
+fi
 
 base="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
 plugins=(chroma omacursor omaobs omahud omaboot omavt omaoffice omaweb omasteam omachat)
@@ -101,9 +96,6 @@ fail=0
 for p in "${installed[@]}"; do
   inst="$base/io.github.alxwolfenstein97.$p/install.sh"
   args=(--yes)
-  case $p in
-    chroma) (( with_root )) && args+=(--with-root) ;;
-  esac
   printf 'arm-all-family: %s %s\n' "$p" "${args[*]}"
   if ! "$inst" "${args[@]}"; then
     printf 'arm-all-family: %s failed\n' "$p" >&2

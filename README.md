@@ -5,8 +5,7 @@ Chroma themes the GTK apps that are left (Papers, GNOME Disks, BleachBit,
 LibreOffice's toolbars and anything GTK you install) with your theme's real
 colors, every time you switch themes. Open windows repaint on the spot: GTK3
 always, GTK4 and libadwaita with SaneAspect's live patch, which Chroma builds
-for your Omarchy channel. Apps you run with `sudo` can follow too, if you
-opt in. No picker, nothing to set up per app.**
+for your Omarchy channel. No picker, nothing to set up per app.**
 
 ![Chroma on Hackerman: Lutris, Disks, Document Viewer and BleachBit in the theme's colors](preview.png)
 
@@ -24,22 +23,6 @@ The second line asks before it hooks Chroma into theme switches. If
 offers to install that too. Then it paints your current theme. Add `--yes` to
 answer yes to everything.
 
-For GTK apps you run as root (BleachBit, GParted), run this once from a
-terminal. It asks for your password:
-
-```bash
-~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/install.sh --with-root
-```
-
-Root apps then follow your theme, like the rest, with no password on later
-switches. Root never reads its settings from your folders: a small checker,
-installed root-owned, copies your theme name, dark preference, font, icons
-and cursor, and Chroma's color rules, into root's own folders on every
-switch, on top of the system's own base theme. Anything else, such as GTK's
-code modules, images or imports, is dropped, so a file you own can change
-colors in root apps and nothing more. Uninstalling removes the checker and
-puts root's own folders back.
-
 ## Use it
 
 **Switch themes as usual.** That's all. Here's when each kind of app catches
@@ -48,7 +31,6 @@ up:
 | Apps | When they change |
 |------|------------------|
 | GTK3 apps (BleachBit, Lutris, LibreOffice's toolbars) | Straight away, windows stay open |
-| Root GTK apps, with `--with-root` | Next time you open them |
 | GTK3 apps built on libhandy (GNOME Disks, Document Viewer) | Straight away |
 | GTK4 apps (Papers, Calendar, Text Editor, Loupe) | Next time you open them, or straight away with gtk4-live-css (below) |
 | Electron apps' light and dark | Straight away |
@@ -75,8 +57,7 @@ How it works.
 ### Windows modes
 
 Omarchy's window modes (**Appearance > Windows**) work on top of Chroma. In
-Glassy mode, GTK apps turn to frosted glass like Omarchy's own apps, root
-apps included.
+Glassy mode, GTK apps turn to frosted glass like Omarchy's own apps.
 
 ## Turn it off or remove it
 
@@ -84,8 +65,7 @@ apps included.
 |-------------|---------|
 | Remove Chroma completely | `~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/uninstall.sh --yes` |
 
-Removing it puts GTK back the way it was before Chroma, and removes the root
-links if you made them (asking for your password).
+Removing it puts GTK back the way it was before Chroma.
 
 ## Good to know
 
@@ -116,11 +96,10 @@ links if you made them (asking for your password).
 - **Apps that draw their own look** (OBS, Steam, Discord, LibreOffice's page,
   websites) ignore GTK colors. They have their own plugins, listed under
   Siblings.
-- **Root apps on Wayland** may need permission to open a window at all
-  (`xhost +SI:localuser:root`, and take it back after). That's a desktop
-  thing, not something Chroma changes. Start them with plain `sudo`.
-  `sudo -E` hands them your Wayland session instead, where root's GTK reads
-  root's own settings and looks stock.
+- **Apps you run as root** (with `sudo`) keep GTK's stock look. Chroma up to
+  1.3.38 could theme them if you opted in; that's gone, so Chroma keeps
+  nothing in root's folders. If you had it on, a notification asks for your
+  password once, takes it out and puts root's own settings back.
 
 If you rarely switch themes, none of the timing above matters: pick one and
 you're done.
@@ -207,8 +186,8 @@ before it's written.
 - **Three keys in `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini`:**
   `gtk-theme-name`, `gtk-application-prefer-dark-theme` and `gtk-font-name`.
   The font is your interface font (GNOME's `font-name`, else the one
-  Omarchy gives Qt, Adwaita Sans 11), so X11 and root apps, which read this
-  file, match the rest. Other keys stay. Their old values are saved in
+  Omarchy gives Qt, Adwaita Sans 11), so X11 apps, which read this file,
+  match the rest. Other keys stay. Their old values are saved in
   `~/.local/state/omarchy/chroma/state.json` before the first write, so
   removal puts them back; if that save fails, the files aren't touched.
 - **Two GNOME settings:** `color-scheme` and `gtk-theme`, with the old values
@@ -216,23 +195,12 @@ before it's written.
   `Adwaita` earlier in the same switch; Chroma replaces it with its own
   theme's name. Apps built on libhandy only re-read when `color-scheme`
   changes, so after a palette change Chroma flips it once and back.
-- **Only with `--with-root`:** the checker `/usr/local/lib/chroma/chroma-root-sync`
-  (a root-owned copy of `bin/chroma-root-sync`), the system units
-  `chroma-root-sync.path`, which watches your `~/.config/gtk-{3,4}.0`
-  settings and `gtk.css`, and `chroma-root-sync.service`, which runs the
-  checker locked down (no network, read-only system, writes only under
-  `/root/.config` and `/root/.local/share`). It writes
-  `/root/.config/gtk-{3,4}.0` and `/root/.local/share/themes/*-chroma-[ab]`.
-  Set up by single `sudo` commands from a terminal only (never `pkexec`).
-  What root had in its gtk folders is kept as `*.chroma-prelink` and put back
-  on uninstall; links an older Chroma made are replaced on the next
-  `install.sh` from a terminal, and until then a notification at login asks
-  for it. Root apps read these files when they start, so an open one keeps
-  its colors until you reopen it: the only way to tell it sooner is an
-  XSETTINGS relay run by your account, and GTK takes module names from
-  XSETTINGS too. Chroma 1.3.24 to 1.3.36 ran one; updating removes it.
-  A Chroma update that changes the checker says so; re-run
-  `install.sh --with-root` to install it.
+- **Nothing for root.** Chroma up to 1.3.38 had an opt-in for root apps, and
+  before 1.3.37 a relay for them that ran as you. `install.sh` from a
+  terminal and `uninstall.sh` remove what's left of it with single `sudo`
+  commands, all in `bin/chroma-root-remove.sh`; the quiet start-up only
+  notifies. Only folders Chroma marked and links into your home go, and what
+  root had before (`*.chroma-prelink`) is put back.
 - **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
   `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
   `~/.cache/chroma/gtk4-live`.
@@ -317,15 +285,15 @@ only restores the hook if you agreed to it and never installs packages.
 Chroma also holds the family shortcuts:
 
 ```sh
-# set up every installed sibling (add --with-root for the root copies above)
+# set up every installed sibling
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/arm-all-family.sh
 # run every installed sibling's uninstall.sh --yes
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/wipe-all-family.sh
 ```
 
 `uninstall.sh --yes` removes the hook, the generated themes and CSS block,
-puts back the settings and GNOME values, removes the root copies
-(with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
+puts back the settings and GNOME values, removes what an older Chroma set up
+for root (with `sudo`), puts stock gtk4 back if `chroma-gtk4-live` was on,
 removes `adw-gtk-theme` (and an older Chroma's `xsettingsd`) only if this
 install pulled them in and nothing else needs them, then removes the plugin. Without `--yes` it asks about
 the package in the terminal. It leaves a small note at
@@ -368,8 +336,6 @@ of those plugins carries a copy in `tests/` with its own `app-watch.txt`.
   the GTK4 patch that makes open windows repaint, and the build script that
   makes it. Chroma uses both unchanged and adds the Omarchy part (see Live
   GTK4, the Omarchy way).
-- [OMCP](https://github.com/btsouth/omarchy-omcp), the MCP desktop bridge,
-  helped build and check the preview.
 - [Omarchy](https://omarchy.org/): the theme pipeline, `theme-set` hooks, and
   the qtengine Chroma leaves alone.
 

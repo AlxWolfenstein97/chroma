@@ -7,7 +7,6 @@ Writes:
                                      generated GTK3 theme (Chroma block
                                      appended to a copy of adw-gtk3/Adwaita)
   ~/.config/gtk-{3,4}.0/settings.ini theme / prefer-dark / font
-  (root copies: bin/chroma-root-sync, installed root-owned by --with-root)
   ~/.local/state/omarchy/chroma/state.json
 
 GTK3 is themed live: the active theme name points at a generated wrapper
@@ -20,10 +19,8 @@ instead of forcing the old ``gtk3`` platform theme or writing qt5ct/qt6ct
 files.  The only Qt work here is pruning a Chroma-owned legacy
 ``environment.d`` override left behind by older versions.
 
-Also sets GNOME color-scheme + gtk-theme (preferring adw-gtk3 when installed),
-and reports whether root GUIs (BleachBit-as-root) share the palette, which
-they do only after the one-time `install.sh --with-root`. Chroma never
-elevates on its own.
+Also sets GNOME color-scheme + gtk-theme (preferring adw-gtk3 when installed).
+Never elevates.
 
 Exit: 0 applied/reverted; 3 nothing applied (bad theme input).
 """
@@ -70,7 +67,6 @@ DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 THEMES_DIR = _env_path("CHROMA_THEMES_DIR", DATA_HOME / "themes")
 STATE_FILE = STATE_DIR / "state.json"
 NO_GSETTINGS = os.environ.get("CHROMA_NO_GSETTINGS") == "1"
-NO_ROOT = os.environ.get("CHROMA_NO_ROOT") == "1"
 NO_GTK_WRAPPER = os.environ.get("CHROMA_NO_GTK_WRAPPER") == "1"
 PACMAN_DB = _env_path("CHROMA_PACMAN_DB", Path("/var/lib/pacman/local"))
 
@@ -715,7 +711,7 @@ def pick_gtk_theme(mode: str) -> str:
 
 def current_font() -> str:
     """The interface font native GTK apps use (GNOME's font-name), for apps
-    that read settings.ini instead: X11 and root apps. Omarchy sets no GTK
+    that read settings.ini instead, such as X11 ones. Omarchy sets no GTK
     font, so without gsettings fall back to the one it gives Qt."""
     try:
         out = subprocess.run(
@@ -1193,28 +1189,6 @@ def restart_apps(kill_portal: bool = True):
     return restarted, pending
 
 
-def try_sync_root() -> str:
-    """Root theming status. Root GUIs (sudo / pkexec BleachBit) are themed only
-    when you opted in with `install.sh --with-root`, which installs a
-    root-owned checker that copies your settings and colors into root's own
-    folders on every switch. Chroma never runs sudo on its own."""
-    if NO_ROOT:
-        return "skipped"
-    if (STATE_DIR / "root-linked").exists():
-        # Older Chroma linked root's folders to yours; --with-root replaces them.
-        return "old-links"
-    if not (STATE_DIR / "root-synced").exists():
-        return "not-linked"
-    installed = Path("/usr/local/lib/chroma/chroma-root-sync")
-    ours = Path(__file__).resolve().parent / "chroma-root-sync"
-    try:
-        if installed.read_bytes() != ours.read_bytes():
-            return "copy-outdated"
-    except OSError:
-        return "copy-missing"
-    return "synced"
-
-
 def do_revert() -> int:
     state = load_state()
     saved = state.get("gsettings", {}).get("saved") or {}
@@ -1272,7 +1246,8 @@ def do_revert() -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--no-restart", action="store_true")
-    ap.add_argument("--no-root", action="store_true")
+    # Does nothing now; hooks installed by Chroma up to 1.3.38 still pass it.
+    ap.add_argument("--no-root", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--revert", action="store_true")
     ap.add_argument(
         "--no-gtk-wrapper",
@@ -1282,11 +1257,9 @@ def main():
     )
     args = ap.parse_args()
 
-    global NO_ROOT, NO_GTK_WRAPPER
+    global NO_GTK_WRAPPER
     if args.revert:
         return do_revert()
-    if args.no_root:
-        NO_ROOT = True
     if args.no_gtk_wrapper:
         NO_GTK_WRAPPER = True
 
@@ -1447,7 +1420,6 @@ def main():
 
 
     wrapper_path = (THEMES_DIR / wrapper_name) if wrapper_name else None
-    root_status = try_sync_root()
 
     state = {
         "schemaVersion": 1,
@@ -1496,7 +1468,6 @@ def main():
             "restarted": restarted,
             "pending": pending,
         },
-        "root": {"status": root_status},
     }
     save_state(state)
 
@@ -1511,7 +1482,6 @@ def main():
         bits.append(f"theme {gtk3_ini_theme}")
     if qt_env.startswith("pruned"):
         bits.append(qt_env)
-    bits.append(f"root {root_status}")
     if restarted:
         bits.append("restarted " + ",".join(restarted))
     if pending:

@@ -44,7 +44,6 @@ mkdir -p "$CHROMA_PACMAN_DB"
 export CHROMA_STATE_DIR="$tmp/state"
 export CHROMA_THEMES_DIR="$tmp/themes"
 export CHROMA_NO_GSETTINGS=1
-export CHROMA_NO_ROOT=1
 export CHROMA_QT_ENV_FILE="$tmp/environment.d/99-chroma-qt.conf"
 
 # settings.ini is shared with the user and other Omarchy tooling. Seed
@@ -120,42 +119,28 @@ fi
 grep -q 'chroma:managed' "$tmp/gtk4/settings.ini" && pass "gtk4 settings.ini" || bad "gtk4 settings.ini"
 [[ -f $tmp/state/state.json ]] && pass "state.json" || bad "state.json"
 
-# Root GUIs are opt-in (install.sh --with-root). Without that link Chroma must
-# not touch root, even where sudo needs no password: a fake sudo that always
+# Chroma themes nothing for root and must not touch it, even where sudo needs no password: a fake sudo that always
 # succeeds must never be called.
 mkdir -p "$tmp/fakebin"
 printf '#!/bin/sh\necho "$@" >>"%s/sudo-calls"\nexit 0\n' "$tmp" >"$tmp/fakebin/sudo"
 chmod +x "$tmp/fakebin/sudo"
-PATH="$tmp/fakebin:$PATH" CHROMA_NO_ROOT=0 "$here/bin/chroma-apply" --no-restart >/dev/null 2>&1
-[[ ! -e $tmp/sudo-calls ]] && pass "no sudo without --with-root" || bad "no sudo without --with-root ($(cat "$tmp/sudo-calls"))"
-grep -q '"status": "not-linked"' "$tmp/state/state.json" && pass "root reported not linked" || bad "root reported not linked"
+PATH="$tmp/fakebin:$PATH" "$here/bin/chroma-apply" --no-restart >/dev/null 2>&1
+[[ ! -e $tmp/sudo-calls ]] && pass "applying never runs sudo" || bad "applying ran sudo ($(cat "$tmp/sudo-calls"))"
 
 # Root steps: single commands through elevate, only from a terminal; no
-# pkexec, no shell handed to sudo, no root script; the family script turns
-# root theming on only when asked.
-! grep -nE '\bpkexec\b' "$here/install.sh" "$here/uninstall.sh" | grep -v '^[^:]*:[0-9]*:\s*#' | grep -vi 'BleachBit\|through pkexec\|never$\|never pkexec' | grep -q . \
+# pkexec, no shell handed to sudo, no root script, and nothing new set up.
+! grep -nE '\bpkexec\b' "$here/install.sh" "$here/uninstall.sh" "$here/bin/chroma-root-remove.sh" | grep -v '^[^:]*:[0-9]*:\s*#' | grep -vi 'BleachBit\|through pkexec\|never$\|never pkexec' | grep -q . \
   && pass "no pkexec" || bad "pkexec in install/uninstall"
-! grep -nE 'elevate +(/bin/)?(ba)?sh\b|sudo[^#]*\b(bash|sh) -c' "$here/install.sh" "$here/uninstall.sh" | grep -q . \
+! grep -nE 'elevate +(/bin/)?(ba)?sh\b|sudo[^#]*\b(bash|sh) -c' "$here/install.sh" "$here/uninstall.sh" "$here/bin/chroma-root-remove.sh" | grep -q . \
   && pass "no shell handed to sudo" || bad "a shell is handed to sudo"
 [[ ! -e $here/bin/chroma-link-root ]] && pass "no script from your home runs as root" || bad "chroma-link-root is back"
-grep -q '^ExecStart=$root_lib/chroma-root-sync ' "$here/install.sh" && ! grep -q 'ExecStart=$here' "$here/install.sh" \
-  && pass "root's checker runs only from its root-owned copy" || bad "root's checker runs from the plugin folder"
-out=$(printf '%s\n' '@define-color a #fff;' '@import url("x.css");' 'w { background-image: url("x.png"); }' \
-  '.ok { color: #000; }' '@define-color b url(x);' '* { -gtk-icon-source: -gtk-icontheme("x"); }' \
-  | "$here/bin/chroma-root-sync" --check-css 2>/dev/null)
-[[ $out == $'@define-color a #fff;\n.ok { color: #000; }' ]] \
-  && pass "root copy keeps colors only" || bad "root copy filter ($out)"
-out=$(printf '[Settings]\ngtk-theme-name=x-chroma-a\ngtk-modules=evil\n' | python3 -c 'import sys,importlib.util as u
-s=u.spec_from_loader("rs",loader=None); import types; m=types.ModuleType("rs")
-exec(open(sys.argv[1]).read().split("def main(")[0], m.__dict__); print(m.filter_settings(sys.stdin.read()))' "$here/bin/chroma-root-sync")
-grep -q 'gtk-theme-name=x-chroma-a' <<<"$out" && ! grep -q modules <<<"$out" \
-  && pass "root copy never takes gtk-modules" || bad "root copy settings filter ($out)"
+[[ ! -e $here/bin/chroma-root-sync ]] \
+  && ! grep -nE 'elevate (install|cp|ln|tee|mkdir)\b|systemctl (enable|start)' "$here/install.sh" "$here/uninstall.sh" "$here/bin/chroma-root-remove.sh" | grep -q . \
+  && pass "nothing is set up for root, only removed" || bad "something is set up for root"
 for f in install.sh uninstall.sh; do
   out=$(bash -c "$(sed -n '/^elevate() {/,/^}/p' "$here/$f"); elevate true; echo \$?" </dev/null 2>&1)
   [[ $out == 126 ]] && pass "$f: no terminal, no sudo" || bad "$f: elevate ran without a terminal ($out)"
 done
-grep -q '(( with_root )) && args+=(--with-root)' "$here/tools/arm-all-family.sh" \
-  && pass "arm-all turns root theming on only when asked" || bad "arm-all turns root theming on by itself"
 
 # Idempotent re-apply (same palette → same wrapper, no rewrite)
 out=$("$here/bin/chroma-apply" --no-restart --no-root)
@@ -702,9 +687,9 @@ HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" bash "$here/unins
 grep -q 'src/arch" checkout -q --detach "$recipe"' "$g" \
   && pass "gtk4-live: a first build has the recipe's files checked out" || bad "gtk4-live: a first build has no PKGBUILD"
 
-# Upgrades from an older --with-root, as the quiet start-up sees them: the
-# user-run XSETTINGS relay goes, a stranger's unit stays, and links in root's
-# folders bring up a notification (once), never sudo.
+# Upgrades from a Chroma that themed root apps, as the quiet start-up sees
+# them: the user-run XSETTINGS relay goes, a stranger's unit stays, and what's
+# left in root's folders brings up a notification (once), never sudo.
 ug="$tmp/upgrade"; ub="$tmp/upbin"; xu="$ug/.config/systemd/user/chroma-xsettingsd.service"
 mkdir -p "$ub" "$ug/.local/state/omarchy/chroma" "$ug/.config/chroma" "${xu%/*}" "$ug/run"
 for c in systemctl sudo omarchy-notification-send omarchy gsettings; do
@@ -718,13 +703,18 @@ upgrade
 [[ ! -e $xu && ! -e $ug/.config/chroma/xsettingsd.conf ]] && grep -q 'disable --now chroma-xsettingsd' "$tmp/up-calls" \
   && pass "upgrade: the XSETTINGS relay is stopped and removed" || bad "upgrade: the XSETTINGS relay is left"
 upgrade
-[[ $(grep -c '^omarchy-notification-send .*--with-root' "$tmp/up-calls") == 1 ]] \
-  && pass "upgrade: old root links ask for the fix, once" || bad "upgrade: old root links go unmentioned"
+[[ $(grep -c "^omarchy-notification-send .*-u critical .*linked root's" "$tmp/up-calls") == 1 ]] \
+  && pass "upgrade: old root links ask to be removed, once" || bad "upgrade: old root links go unmentioned"
+rm -f "$ug/.local/state/omarchy/chroma/root-linked" "$ug/run/omarchy-chroma/root-remove-reminded"
+touch "$ug/.local/state/omarchy/chroma/root-synced"; upgrade; upgrade
+[[ $(grep -c '^omarchy-notification-send .*-u normal .*no longer themes' "$tmp/up-calls") == 1 ]] \
+  && pass "upgrade: old root copies ask to be removed, once" || bad "upgrade: old root copies go unmentioned"
+rm -f "$ug/.local/state/omarchy/chroma/root-synced" "$ug/run/omarchy-chroma/root-remove-reminded"; upgrade
+[[ $(grep -c '^omarchy-notification-send ' "$tmp/up-calls") == 2 ]] \
+  && pass "no root leftovers, no notification" || bad "asked for a password with nothing to remove"
 ! grep -q '^sudo ' "$tmp/up-calls" && pass "upgrade: the quiet start-up never runs sudo" || bad "upgrade: quiet start-up ran sudo"
 printf '[Service]\n' >"$xu"; upgrade
 [[ -e $xu ]] && pass "upgrade: a unit that isn't Chroma's stays" || bad "upgrade: removed someone else's unit"
-grep -q 'root-linked \]\] && with_root=1' "$here/install.sh" \
-  && pass "upgrade: any install from a terminal replaces old root links" || bad "upgrade: plain install.sh leaves old root links"
 ! grep -rqi 'xsettingsd -c' "$here/install.sh" "$here/bin" \
   && pass "no XSETTINGS relay for root apps" || bad "an XSETTINGS relay is back"
 

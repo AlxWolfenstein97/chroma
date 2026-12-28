@@ -1,7 +1,7 @@
 #!/bin/bash
 # Full clean-slate: revert GTK CSS + gsettings, remove theme-set hook,
-# hypr leftovers, root symlinks, state. Root teardown + optional adw-gtk drop
-# in this TTY (or best-effort on --yes). Prompts stay in this TTY.
+# hypr leftovers, an older Chroma's root theming, state. Optional adw-gtk drop
+# (best-effort on --yes). Prompts stay in this TTY.
 set -euo pipefail
 
 assume_yes=0
@@ -154,20 +154,12 @@ if [[ -f $hl ]] && grep -q 'hypr.chroma-envs' "$hl"; then
   note "removed chroma require from hyprland.lua"
 fi
 
+# Before the state wipe: what Chroma up to 1.3.38 set up for root apps.
+# shellcheck source=bin/chroma-root-remove.sh
+source "$here/bin/chroma-root-remove.sh"
 need_root=0
 root_done=0
-[[ -f $state/root-linked || -f $state/root-synced ]] && need_root=1
-[[ -f $state/root-teardown-pending ]] && need_root=1
-[[ -f /etc/sudoers.d/chroma-sync-root ]] && need_root=1
-
-
-
-# Remember root flag + package ledger before state wipe.
-root_linked=0
-[[ -f $state/root-linked || -f $state/root-synced || -f $state/root-teardown-pending ]] && root_linked=1
-[[ -f /etc/systemd/system/chroma-root-sync.path ]] && root_linked=1
-need_root=$root_linked
-[[ -f /etc/sudoers.d/chroma-sync-root ]] && need_root=1
+root_left && need_root=1
 mapfile -t pkgs_we_pulled < <(grep -v '^[[:space:]]*$' "$state/pkgs-installed" 2>/dev/null || true)
 
 rm -rf "$HOME/.local/share/chroma"
@@ -177,70 +169,29 @@ touch "$state/uninstalled"
 # Remember that root teardown is still needed. Prefer a user-writable flag —
 # older link-root left root-owned root-linked which made `touch` abort under
 # set -e and skipped teardown entirely.
-if (( root_linked )); then
+if (( need_root )); then
   if ! touch "$state/root-linked" 2>/dev/null; then
     # Root-owned marker: drop a side flag and clear the bad marker in teardown.
     touch "$state/root-teardown-pending" 2>/dev/null || true
-    need_root=1
   fi
 fi
 note "cleared state/cache (tombstone left so quiet install cannot resurrect)"
 
-# Each step is one root command inside /root or /etc. Only links that point
-# into your home come out, and what root had before (*.chroma-prelink) goes
-# back. A teardown that can't finish keeps the root-linked note, so the next
-# uninstall from a terminal tries again.
-unlink_root_one() {
-  local dest=$1 cur
-  cur=$(elevate readlink -- "$dest" 2>/dev/null) || return 0
-  [[ $cur == "$HOME"/* ]] || return 0
-  elevate rm -f -- "$dest" || return 1
-  if elevate test -e "$dest.chroma-prelink"; then
-    elevate mv -T -- "$dest.chroma-prelink" "$dest" || return 1
-  fi
-}
-
-# Root's checked copies: only a folder the copy marked as its own goes, and
-# root's own (kept as *.chroma-prelink) comes back.
-remove_root_copy_one() {
-  local dest=$1
-  elevate test -e "$dest/.chroma-root-sync" || return 0
-  elevate rm -rf -- "$dest" || return 1
-  if elevate test -e "$dest.chroma-prelink"; then
-    elevate mv -T -- "$dest.chroma-prelink" "$dest" || return 1
-  fi
-}
-
+# A removal that can't finish keeps its note, so the next uninstall from a
+# terminal tries again.
 root_teardown() {
   (( need_root )) || return 0
-  note "removing root chroma wiring (password once — sudo on TTY)"
-  root_done=0
-  if elevate true \
-    && { ! elevate test -e /etc/systemd/system/chroma-root-sync.path \
-         || elevate systemctl disable --now chroma-root-sync.path; } \
-    && elevate rm -f -- /etc/systemd/system/chroma-root-sync.path /etc/systemd/system/chroma-root-sync.service \
-    && elevate systemctl daemon-reload \
-    && elevate rm -rf -- /usr/local/lib/chroma \
-    && remove_root_copy_one /root/.config/gtk-3.0 \
-    && remove_root_copy_one /root/.config/gtk-4.0 \
-    && unlink_root_one /root/.config/gtk-3.0 \
-    && unlink_root_one /root/.config/gtk-4.0 \
-    && unlink_root_one /root/.config/qt6ct \
-    && unlink_root_one /root/.config/qt5ct \
-    && unlink_root_one /root/.local/share/themes \
-    && { ! elevate test -d /root/.local/share/themes \
-         || elevate find /root/.local/share/themes -mindepth 1 -maxdepth 1 -type d \
-              -name '*-chroma-[ab]' -exec rm -rf -- {} +; } \
-    && elevate rm -f -- /etc/sudoers.d/chroma-sync-root; then
+  note "removing the old theming for root apps (password once — sudo on TTY)"
+  if root_remove; then
     root_done=1
-    note "root chroma wiring removed"
+    note "root's own GTK settings are back"
   else
-    warn "root teardown not finished — run this again from a terminal: $here/uninstall.sh"
+    warn "root removal not finished — run this again from a terminal: $here/uninstall.sh"
   fi
 }
 
 if (( assume_yes )); then
-  note "full wipe (--yes): root teardown + package drops inline"
+  note "full wipe (--yes): package drops inline"
   root_teardown
   if ((${#pkgs_we_pulled[@]})); then
     note "dropping only packages this install recorded pulling"
