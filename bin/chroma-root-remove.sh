@@ -112,14 +112,21 @@ root_name_unowned() {
   return 0
 }
 
-# The first Chroma's sudo rule starts with the account it was for.
+# The first Chroma's sudo rule starts with the account it was for. Names are
+# compared as plain text, and every rule in the file has to be yours.
 remove_old_sudoers() {
-  local rule=/etc/sudoers.d/chroma-sync-root
+  local rule=/etc/sudoers.d/chroma-sync-root me text line name rest whose=""
   elevate test -e "$rule" || return 0
-  if elevate grep -q "^$(id -un)[[:space:]]" "$rule"; then
+  me=$(id -un) && text=$(elevate cat -- "$rule") || return 1
+  while IFS= read -r line; do
+    read -r name rest <<<"$line"
+    [[ -z $name || $name == "#"* ]] && continue
+    if [[ $name == "$me" && $whose != other ]]; then whose=mine; else whose=other; fi
+  done <<<"$text"
+  if [[ $whose == mine ]]; then
     elevate rm -f -- "$rule"
   else
-    note "left $rule alone: it isn't for your account"
+    note "left $rule alone: it isn't only for your account"
   fi
 }
 

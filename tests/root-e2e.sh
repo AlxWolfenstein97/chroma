@@ -147,6 +147,18 @@ echo 'tester ALL=(root) NOPASSWD: /usr/bin/true' >/etc/sudoers.d/chroma-sync-roo
 as_tester 'root_remove' >/dev/null
 is "tester's sudo rule goes" gone /etc/sudoers.d/chroma-sync-root
 
+# A name with a period is plain text, not a pattern. Only the name differs here:
+# id answers for an account called te.ter.
+rule() { printf '%s\n' "$@" >/etc/sudoers.d/chroma-sync-root; }
+dotted='id() { echo te.ter; }; root_remove'
+rule 'tester ALL=(root) NOPASSWD: /usr/bin/true'; as_tester "$dotted" >/dev/null
+is "te.ter isn't tester: the sudo rule stays" [ -f /etc/sudoers.d/chroma-sync-root ]
+rule '# made by install.sh' 'te.ter ALL=(root) NOPASSWD: /usr/bin/true'; as_tester "$dotted" >/dev/null
+is "te.ter's own sudo rule goes" gone /etc/sudoers.d/chroma-sync-root
+rule 'tester ALL=(root) NOPASSWD: /usr/bin/true' 'other ALL=(root) NOPASSWD: /usr/bin/true'; as_tester root_remove >/dev/null
+is "a sudo rule file shared with another account stays" [ -f /etc/sudoers.d/chroma-sync-root ]
+rm -f /etc/sudoers.d/chroma-sync-root
+
 rm -f "$fns"
 if (( fail )); then echo "root-e2e: FAILED"; exit 1; fi
 echo "root-e2e: all good"
