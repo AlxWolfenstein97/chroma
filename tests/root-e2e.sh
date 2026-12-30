@@ -139,25 +139,25 @@ is "no units: finishes" grep -q CLEAN <<<"$out" || echo "$out"
 is "no units: names what it left" grep -q 'left /usr/local/lib/chroma alone' <<<"$out"
 is "no units: the copies stay" [ "$(everything 2>/dev/null)" = "$before" ]
 
-# The first Chroma's sudo rule, for tester and for someone else.
-echo 'other ALL=(root) NOPASSWD: /usr/bin/true' >/etc/sudoers.d/chroma-sync-root; chmod 440 /etc/sudoers.d/chroma-sync-root
-as_tester 'root_remove' >/dev/null
-is "sudo rule for another account stays" [ -f /etc/sudoers.d/chroma-sync-root ]
+# No Chroma ever wrote this sudo rule (older clean-ups only looked for it).
 echo 'tester ALL=(root) NOPASSWD: /usr/bin/true' >/etc/sudoers.d/chroma-sync-root
-as_tester 'root_remove' >/dev/null
-is "tester's sudo rule goes" gone /etc/sudoers.d/chroma-sync-root
-
-# A name with a period is plain text, not a pattern. Only the name differs here:
-# id answers for an account called te.ter.
-rule() { printf '%s\n' "$@" >/etc/sudoers.d/chroma-sync-root; }
-dotted='id() { echo te.ter; }; root_remove'
-rule 'tester ALL=(root) NOPASSWD: /usr/bin/true'; as_tester "$dotted" >/dev/null
-is "te.ter isn't tester: the sudo rule stays" [ -f /etc/sudoers.d/chroma-sync-root ]
-rule '# made by install.sh' 'te.ter ALL=(root) NOPASSWD: /usr/bin/true'; as_tester "$dotted" >/dev/null
-is "te.ter's own sudo rule goes" gone /etc/sudoers.d/chroma-sync-root
-rule 'tester ALL=(root) NOPASSWD: /usr/bin/true' 'other ALL=(root) NOPASSWD: /usr/bin/true'; as_tester root_remove >/dev/null
-is "a sudo rule file shared with another account stays" [ -f /etc/sudoers.d/chroma-sync-root ]
+copies; as_tester root_remove >/dev/null
+is "a sudo rule is never touched" [ -f /etc/sudoers.d/chroma-sync-root ]
 rm -f /etc/sudoers.d/chroma-sync-root
+
+# Only Chroma's own files go: what root apps or an admin put next to them stays.
+rm -rf /root/.config/gtk-*; copies
+echo mine >/root/.config/gtk-4.0/bookmarks; echo mine >/usr/local/lib/chroma/other
+out=$(as_tester 'root_remove && echo REMOVED')
+is "extra files: removal finishes" grep -q REMOVED <<<"$out" || echo "$out"
+is "extra files: root's stay, Chroma's go" [ "$(ls -A /root/.config/gtk-4.0)" = bookmarks ]
+is "extra files: the ones beside the checker stay, it goes" [ "$(ls -A /usr/local/lib/chroma)" = other ]
+rm -rf /usr/local/lib/chroma /root/.config/gtk-4.0
+
+# A unit somebody else wrote under that name isn't Chroma's to remove.
+copies; sed -i 1d /etc/systemd/system/chroma-root-sync.service; before=$(everything)
+as_tester root_remove >/dev/null
+is "a unit without Chroma's mark: nothing is removed" [ "$(everything)" = "$before" ]
 
 rm -f "$fns"
 if (( fail )); then echo "root-e2e: FAILED"; exit 1; fi

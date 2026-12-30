@@ -18,6 +18,12 @@ root_service=${root_service:-/etc/systemd/system/chroma-root-sync.service}
 root_owner() {
   local line me path_says="" service_says=""
   me=$(id -un) || return 1
+  # A unit without Chroma's own mark isn't one Chroma may judge or remove.
+  for line in "$root_unit" "$root_service"; do
+    if [[ -e $line || -L $line ]] && ! grep -qxF '# chroma:managed' -- "$line" 2>/dev/null; then
+      echo unclear; return 0
+    fi
+  done
   if [[ -e $root_unit || -L $root_unit ]]; then
     path_says=unclear
     while IFS= read -r line; do
@@ -65,11 +71,18 @@ unlink_root_one() {
   elevate rm -f -- "$dest" && root_put_back "$dest"
 }
 
-# Copies from 1.3.36 to 1.3.38.
+# Copies from 1.3.36 to 1.3.38: only the files the checker wrote. If root apps
+# saved something of their own next to them, the folder stays.
 remove_root_copy_one() {
   local dest=$1
   elevate test -e "$dest/.chroma-root-sync" || return 0
-  elevate rm -rf -- "$dest" && root_put_back "$dest"
+  elevate rm -f -- "$dest/settings.ini" "$dest/gtk.css" || return 1
+  if [[ -n $(elevate find "$dest" -mindepth 1 -maxdepth 1 ! -name .chroma-root-sync -print -quit) ]]; then
+    note "kept $dest: it holds files that aren't Chroma's (root's older ones, if any, are in $dest.chroma-prelink)"
+    elevate rm -f -- "$dest/.chroma-root-sync"
+    return
+  fi
+  elevate rm -f -- "$dest/.chroma-root-sync" && elevate rmdir -- "$dest" && root_put_back "$dest"
 }
 
 # Root's Chroma themes, each marked as a copy.
@@ -95,7 +108,8 @@ remove_root_shared() {
     && remove_root_copy_one /root/.config/gtk-3.0 \
     && remove_root_copy_one /root/.config/gtk-4.0 \
     && remove_root_themes \
-    && elevate rm -rf -- /usr/local/lib/chroma \
+    && elevate rm -f -- /usr/local/lib/chroma/chroma-root-sync \
+    && { ! elevate test -d /usr/local/lib/chroma || elevate rmdir --ignore-fail-on-non-empty -- /usr/local/lib/chroma; } \
     && elevate rm -f -- "$root_unit" "$root_service" \
     && elevate systemctl daemon-reload
 }
@@ -110,24 +124,6 @@ root_name_unowned() {
     fi
   done
   return 0
-}
-
-# The first Chroma's sudo rule starts with the account it was for. Names are
-# compared as plain text, and every rule in the file has to be yours.
-remove_old_sudoers() {
-  local rule=/etc/sudoers.d/chroma-sync-root me text line name rest whose=""
-  elevate test -e "$rule" || return 0
-  me=$(id -un) && text=$(elevate cat -- "$rule") || return 1
-  while IFS= read -r line; do
-    read -r name rest <<<"$line"
-    [[ -z $name || $name == "#"* ]] && continue
-    if [[ $name == "$me" && $whose != other ]]; then whose=mine; else whose=other; fi
-  done <<<"$text"
-  if [[ $whose == mine ]]; then
-    elevate rm -f -- "$rule"
-  else
-    note "left $rule alone: it isn't only for your account"
-  fi
 }
 
 root_remove() {
@@ -148,6 +144,5 @@ root_remove() {
     && unlink_root_one /root/.config/qt6ct \
     && unlink_root_one /root/.config/qt5ct \
     && unlink_root_one /root/.local/share/themes \
-    && remove_old_sudoers \
     && rm -f "$state/root-linked" "$state/root-synced" "$state/root-teardown-pending"
 }
