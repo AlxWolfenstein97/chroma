@@ -707,11 +707,36 @@ upgrade
   && pass "upgrade: old root links ask to be removed, once" || bad "upgrade: old root links go unmentioned"
 rm -f "$ug/.local/state/omarchy/chroma/root-linked" "$ug/run/omarchy-chroma/root-remove-reminded"
 touch "$ug/.local/state/omarchy/chroma/root-synced"; upgrade; upgrade
-[[ $(grep -c '^omarchy-notification-send .*-u normal .*no longer themes' "$tmp/up-calls") == 1 ]] \
+[[ $(grep -c '^omarchy-notification-send .*-u normal .*paused.*no longer themes' "$tmp/up-calls") == 1 ]] \
   && pass "upgrade: old root copies ask to be removed, once" || bad "upgrade: old root copies go unmentioned"
 rm -f "$ug/.local/state/omarchy/chroma/root-synced" "$ug/run/omarchy-chroma/root-remove-reminded"; upgrade
 [[ $(grep -c '^omarchy-notification-send ' "$tmp/up-calls") == 2 ]] \
   && pass "no root leftovers, no notification" || bad "asked for a password with nothing to remove"
+# Paused while anything for root is left: chroma-apply is what paints, for the
+# hook and the installer alike, and it writes nothing until the clean-up is done.
+pz="$tmp/paused"
+paused() { env HOME="$pz" CHROMA_STATE_DIR="$pz/state" CHROMA_THEME_DIR="$CHROMA_THEME_DIR" CHROMA_ROOT_UNIT="$pz/unit" \
+  CHROMA_GTK3_CSS="$pz/3/gtk.css" CHROMA_GTK4_CSS="$pz/4/gtk.css" CHROMA_GTK3_INI="$pz/3/settings.ini" \
+  CHROMA_GTK4_INI="$pz/4/settings.ini" CHROMA_THEMES_DIR="$pz/themes" CHROMA_NO_GSETTINGS=1 \
+  "$here/bin/chroma-apply" --no-restart >/dev/null 2>&1; }
+for m in root-linked root-synced root-teardown-pending unit; do
+  rm -rf "$pz"; mkdir -p "$pz/state"
+  if [[ $m == unit ]]; then printf '[Path]\nPathChanged=%s/.config/gtk-3.0/settings.ini\n' "$pz" >"$pz/unit"; else touch "$pz/state/$m"; fi
+  rc=0; paused || rc=$?
+  [[ $rc == 4 && ! -e $pz/3 && ! -e $pz/4 && ! -e $pz/themes && ! -e $pz/state/state.json ]] \
+    && pass "paused while $m is left: nothing painted" || bad "painted with $m left (exit $rc)"
+done
+rm -f "$pz/unit"; paused && [[ -e $pz/4/gtk.css ]] \
+  && pass "paints again once the clean-up is done" || bad "still paused after the clean-up"
+printf '[Path]\nPathChanged=/home/someone-else/.config/x\n' >"$pz/unit"; paused \
+  && pass "another account's root setup doesn't pause yours" || bad "paused by another account's setup"
+# From a terminal, install.sh that can't finish the clean-up says so and paints nothing.
+rm -f "$tmp/up-calls.t"; touch "$ug/.local/state/omarchy/chroma/root-linked"; rm -rf "$ug/.config/gtk-4.0"
+out=$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u CHROMA_STATE_DIR HOME="$ug" XDG_RUNTIME_DIR="$ug/run" \
+  CHROMA_NO_GSETTINGS=1 PATH="$ub:$PATH" bash "$here/install.sh" </dev/null 2>&1) && rc=0 || rc=$?
+[[ $rc == 1 && $out == *"NOT finished"* && ! -e $ug/.config/gtk-4.0/gtk.css ]] \
+  && pass "install.sh: an unfinished clean-up fails and paints nothing" || bad "install.sh carried on (exit $rc)"
+rm -f "$ug/.local/state/omarchy/chroma/root-linked"
 ! grep -q '^sudo ' "$tmp/up-calls" && pass "upgrade: the quiet start-up never runs sudo" || bad "upgrade: quiet start-up ran sudo"
 printf '[Service]\n' >"$xu"; upgrade
 [[ -e $xu ]] && pass "upgrade: a unit that isn't Chroma's stays" || bad "upgrade: removed someone else's unit"

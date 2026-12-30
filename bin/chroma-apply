@@ -66,6 +66,9 @@ STATE_DIR = _env_path("CHROMA_STATE_DIR", _state_default())
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 THEMES_DIR = _env_path("CHROMA_THEMES_DIR", DATA_HOME / "themes")
 STATE_FILE = STATE_DIR / "state.json"
+ROOT_UNIT = _env_path(
+    "CHROMA_ROOT_UNIT", Path("/etc/systemd/system/chroma-root-sync.path")
+)
 NO_GSETTINGS = os.environ.get("CHROMA_NO_GSETTINGS") == "1"
 NO_GTK_WRAPPER = os.environ.get("CHROMA_NO_GTK_WRAPPER") == "1"
 PACMAN_DB = _env_path("CHROMA_PACMAN_DB", Path("/var/lib/pacman/local"))
@@ -1243,6 +1246,20 @@ def do_revert() -> int:
     return 0
 
 
+def root_leftovers() -> bool:
+    """Is anything Chroma up to 1.3.38 set up for root still there?
+
+    The same test as root_left in bin/chroma-root-remove.sh.
+    """
+    if any((STATE_DIR / n).is_file()
+           for n in ("root-linked", "root-synced", "root-teardown-pending")):
+        return True
+    try:
+        return f"={HOME}/" in ROOT_UNIT.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--no-restart", action="store_true")
@@ -1262,6 +1279,12 @@ def main():
         return do_revert()
     if args.no_gtk_wrapper:
         NO_GTK_WRAPPER = True
+
+    if root_leftovers():
+        print("chroma: paused, nothing applied: an older version's setup for root apps "
+              f"has to come out first. Run {Path(__file__).resolve().parents[1]}/install.sh "
+              "from a terminal", file=sys.stderr)
+        return 4
 
     theme, err = load_theme(THEME_DIR)
     if theme is None:

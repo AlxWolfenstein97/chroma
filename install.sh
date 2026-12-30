@@ -7,7 +7,7 @@
 #   --quiet       the shell service: restore what's armed; no package installs
 #
 # Run from a terminal, it also takes out what Chroma up to 1.3.38 set up for
-# apps run as root (sudo asks once).
+# apps run as root (sudo asks once). Until that's done Chroma stays paused.
 #
 set -euo pipefail
 
@@ -98,10 +98,10 @@ source "$here/bin/chroma-root-remove.sh"
 # The quiet start-up can't ask sudo, so it asks you to, once a login.
 root_remind() {
   local stamp="$runtime_dir/root-remove-reminded" urgency=normal
-  local why="It no longer themes apps run as root. This removes what an older version set up for them and puts root's own settings back."
+  local why="Theming is paused until then. Chroma no longer themes apps run as root: this removes what an older version set up for them and puts root's own settings back."
   if [[ -f $state/root-linked ]]; then
     urgency=critical
-    why="An older version linked root's GTK folders to yours, so files in your home can run code in root apps. This removes the links."
+    why="An older version linked root's GTK folders to yours, so files in your home can run code in root apps. This removes the links. Theming is paused until then."
   fi
   [[ ! -e $stamp ]] && command -v omarchy-notification-send >/dev/null 2>&1 || return 0
   if omarchy-notification-send --app-name Chroma -u "$urgency" --sticky -g "󰒃" \
@@ -323,8 +323,28 @@ run_apply() {
   fi
 }
 
+# ------------------------------------------------------- old root theming
+# Comes before anything is painted, and has to finish: while it's left,
+# chroma-apply refuses to run, so theme switches change nothing either.
+root_pending=0
+if root_left; then
+  if (( quiet )); then
+    root_pending=1
+    root_remind
+  else
+    note "removing the old theming for root apps (password once — sudo on TTY)"
+    if root_remove; then
+      note "root's own GTK settings are back"
+    else
+      root_pending=1
+    fi
+  fi
+fi
+
 # ------------------------------------------------------------------- apply
-if (( arm_theme_hook )); then
+if (( root_pending )); then
+  note "GTK apply skipped until the old root theming is out"
+elif (( arm_theme_hook )); then
   if (( quiet )); then
     run_apply --no-restart >/dev/null 2>&1 || true
   else
@@ -349,25 +369,14 @@ elif (( ! arm_theme_hook )); then
   note "GTK apply skipped until theme-set hook is armed"
 fi
 
-# ------------------------------------------------------- old root theming
-# Failure must not abort GTK arming.
-if root_left; then
-  if (( quiet )); then
-    root_remind
-  else
-    note "removing the old theming for root apps (password once — sudo on TTY)"
-    if root_remove; then
-      note "root's own GTK settings are back"
-    else
-      warn "that didn't finish — run once from a terminal: $here/install.sh"
-    fi
-  fi
-fi
-
 # Match siblings — keep the Service enabled after uninstall→re-arm / arm-all.
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
 fi
 
+if (( root_pending && ! quiet )); then
+  warn "NOT finished: Chroma stays paused until the old root theming is out. Run this from a terminal: $here/install.sh"
+  exit 1
+fi
 note "done — Qt stays on Omarchy's qtengine platform theme; GTK is fully chroma's"
 exit 0

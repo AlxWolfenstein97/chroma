@@ -85,7 +85,16 @@ Removing it puts GTK back the way it was before Chroma.
   when your channel's GTK moved; Chroma's code is what `omarchy plugin
   update` brings.
   After updating there's nothing to run: the shell reloads its plugins and
-  Chroma picks up from there.
+  Chroma picks up from there. **The one exception:** if you ever ran
+  `install.sh --with-root` (Chroma up to 1.3.38), you have to finish the
+  update once, from a terminal. It asks for your password:
+
+  ```bash
+  ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/install.sh
+  ```
+
+  Until that's done Chroma is paused: theme switches don't change GTK apps.
+  A notification at login says so and has a button for it.
 - **A blink during a switch.** Omarchy sets plain Adwaita just before Chroma
   runs, and Chroma replaces it about 0.15 seconds later. Open GTK3 windows can
   show stock gray for that moment.
@@ -98,8 +107,8 @@ Removing it puts GTK back the way it was before Chroma.
   Siblings.
 - **Apps you run as root** (with `sudo`) keep GTK's stock look. Chroma up to
   1.3.38 could theme them if you opted in; that's gone, so Chroma keeps
-  nothing in root's folders. If you had it on, a notification asks for your
-  password once, takes it out and puts root's own settings back.
+  nothing in root's folders. If you had it on, it has to come out before
+  Chroma themes anything again: see Updating, above.
 
 If you rarely switch themes, none of the timing above matters: pick one and
 you're done.
@@ -199,7 +208,8 @@ before it's written.
   before 1.3.37 a relay for them that ran as you. `install.sh` from a
   terminal and `uninstall.sh` remove what's left of it with single `sudo`
   commands, all in `bin/chroma-root-remove.sh`; the quiet start-up only
-  notifies. Only folders Chroma marked and links into your home go, and what
+  notifies. While any of it is left, `chroma-apply` refuses to run, so the
+  theme hook does nothing. Only folders Chroma marked and links into your home go, and what
   root had before (`*.chroma-prelink`) is put back.
 - **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
   `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
