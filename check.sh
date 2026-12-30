@@ -674,6 +674,8 @@ out=$(bash -c "$(sed -n '/^elevate() {/,/^}/p' "$g"); elevate true; echo \$?" </
 gh="$tmp/gtk4home"; mkdir -p "$gh" "$tmp/gtk4bin"
 printf '#!/bin/sh\necho "$@" >>"%s/gtk4-pacman"\ncase "$1" in -Si) echo "Version         : 1:9.9.9-1";; -Q) echo "gtk4-live-css 1:4.0.0-1";; esac\n' "$tmp" >"$tmp/gtk4bin/pacman"
 printf '#!/bin/sh\necho "$@" >>"%s/gtk4-sudo"\nexit 0\n' "$tmp" >"$tmp/gtk4bin/sudo"
+# The uninstaller below turns the plugin off: never the one on this desktop.
+for c in omarchy omarchy-shell systemctl gsettings; do printf '#!/bin/sh\nexit 0\n' >"$tmp/gtk4bin/$c"; chmod +x "$tmp/gtk4bin/$c"; done
 chmod +x "$tmp/gtk4bin/pacman" "$tmp/gtk4bin/sudo"
 HOME=$gh XDG_CONFIG_HOME=$gh/.config XDG_CACHE_HOME=$gh/.cache PATH="$tmp/gtk4bin:$PATH" "$g" sync </dev/null >/dev/null 2>&1
 v=$(HOME=$gh XDG_CONFIG_HOME=$gh/.config PATH="$tmp/gtk4bin:$PATH" "$g" status | awk '/^channel/ {print $3}')
