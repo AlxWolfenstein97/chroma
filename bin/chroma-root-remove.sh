@@ -56,6 +56,16 @@ root_left() {
   [[ -f $root_unit ]] && grep -qF "=$HOME/" "$root_unit" 2>/dev/null
 }
 
+# Real folders all the way down to $1: no links, root's, writable by nobody
+# else. Root deletes nothing below anything else.
+root_trusted() {
+  local d=$1
+  while [[ $d == /*/* || $d == /root || $d == /usr ]]; do
+    [[ -n $(elevate find "$d" -maxdepth 0 -type d -user root ! -perm /022 -print 2>/dev/null) ]] || return 1
+    d=${d%/*}
+  done
+}
+
 root_put_back() {
   local dest=$1
   if elevate test -e "$dest.chroma-prelink"; then
@@ -66,6 +76,7 @@ root_put_back() {
 # Links from before 1.3.36.
 unlink_root_one() {
   local dest=$1 cur
+  root_trusted "${dest%/*}" || return 0
   cur=$(elevate readlink -- "$dest" 2>/dev/null) || return 0
   [[ $cur == "$HOME"/* ]] || return 0
   elevate rm -f -- "$dest" && root_put_back "$dest"
@@ -76,6 +87,10 @@ unlink_root_one() {
 remove_root_copy_one() {
   local dest=$1
   elevate test -e "$dest/.chroma-root-sync" || return 0
+  if ! root_trusted "$dest"; then
+    note "left $dest alone: it's a link, or not only root's"
+    return 0
+  fi
   elevate rm -f -- "$dest/settings.ini" "$dest/gtk.css" || return 1
   if [[ -n $(elevate find "$dest" -mindepth 1 -maxdepth 1 ! -name .chroma-root-sync -print -quit) ]]; then
     note "kept $dest: it holds files that aren't Chroma's (root's older ones, if any, are in $dest.chroma-prelink)"
@@ -89,7 +104,7 @@ remove_root_copy_one() {
 remove_root_themes() {
   local found mark
   local -a marks
-  elevate test -d /root/.local/share/themes || return 0
+  root_trusted /root/.local/share/themes || return 0
   found=$(elevate find /root/.local/share/themes -mindepth 2 -maxdepth 2 -type f \
     -path '*-chroma-[ab]/.chroma-root-sync') || return 1
   # Not a while-read loop: elevate needs the terminal as stdin.
@@ -97,19 +112,36 @@ remove_root_themes() {
   for mark in "${marks[@]}"; do
     mark=${mark%$'\r'}
     [[ $mark == /root/.local/share/themes/*-chroma-[ab]/.chroma-root-sync ]] || continue
+    root_trusted "${mark%/*}" || continue
     elevate rm -rf -- "${mark%/.chroma-root-sync}" || return 1
   done
+}
+
+remove_root_checker() {
+  local dir=/usr/local/lib/chroma
+  root_trusted "$dir" || return 0
+  elevate rm -f -- "$dir/chroma-root-sync" && elevate rmdir --ignore-fail-on-non-empty -- "$dir"
+}
+
+# Links from before 1.3.36 only ever come out as links, and before any copy is
+# looked at: an interrupted upgrade can leave both.
+unlink_root_links() {
+  unlink_root_one /root/.config/gtk-3.0 \
+    && unlink_root_one /root/.config/gtk-4.0 \
+    && unlink_root_one /root/.config/qt6ct \
+    && unlink_root_one /root/.config/qt5ct \
+    && unlink_root_one /root/.local/share/themes
 }
 
 # The system-wide part, once it's known to be yours. The units go last: they
 # say whose it is, so a removal that stops halfway can still be finished.
 remove_root_shared() {
   { ! elevate test -e "$root_unit" || elevate systemctl disable --now chroma-root-sync.path; } \
+    && unlink_root_links \
     && remove_root_copy_one /root/.config/gtk-3.0 \
     && remove_root_copy_one /root/.config/gtk-4.0 \
     && remove_root_themes \
-    && elevate rm -f -- /usr/local/lib/chroma/chroma-root-sync \
-    && { ! elevate test -d /usr/local/lib/chroma || elevate rmdir --ignore-fail-on-non-empty -- /usr/local/lib/chroma; } \
+    && remove_root_checker \
     && elevate rm -f -- "$root_unit" "$root_service" \
     && elevate systemctl daemon-reload
 }
@@ -139,10 +171,6 @@ root_remove() {
     other) note "the root theming on this computer was set up for another account; that part stays" ;;
     none) root_name_unowned ;;
   esac
-  unlink_root_one /root/.config/gtk-3.0 \
-    && unlink_root_one /root/.config/gtk-4.0 \
-    && unlink_root_one /root/.config/qt6ct \
-    && unlink_root_one /root/.config/qt5ct \
-    && unlink_root_one /root/.local/share/themes \
+  unlink_root_links \
     && rm -f "$state/root-linked" "$state/root-synced" "$state/root-teardown-pending"
 }

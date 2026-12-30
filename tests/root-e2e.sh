@@ -159,6 +159,33 @@ copies; sed -i 1d /etc/systemd/system/chroma-root-sync.service; before=$(everyth
 as_tester root_remove >/dev/null
 is "a unit without Chroma's mark: nothing is removed" [ "$(everything)" = "$before" ]
 
+# An interrupted upgrade: old links and new units together, with the mark and
+# files of the same names at the far end of the links. Nothing there may go.
+mine=/home/tester/.config/gtk-4.0; far=/home/tester/.local/share/themes/x-chroma-a
+su tester -c "mkdir -p $mine $far; touch $mine/.chroma-root-sync $far/.chroma-root-sync; echo keep | tee $mine/gtk.css $mine/settings.ini >$far/keep"
+homefiles() { find $mine $far -printf '%p %s\n' | sort; }
+copies; rm -rf /root/.config/gtk-4.0 /root/.local/share/themes
+ln -s $mine /root/.config/gtk-4.0; ln -s /home/tester/.local/share/themes /root/.local/share/themes
+before=$(homefiles); out=$(as_tester 'root_remove && echo REMOVED')
+is "links with new units: finishes" grep -q REMOVED <<<"$out" || echo "$out"
+is "links with new units: files at the far end stay" [ "$(homefiles)" = "$before" ]
+is "links with new units: the links are gone" gone /root/.config/gtk-4.0
+is "links with new units: the themes link too" gone /root/.local/share/themes
+# A link that isn't into tester's home stays, and isn't followed either.
+mkdir -p /opt/far; touch /opt/far/.chroma-root-sync; echo keep >/opt/far/gtk.css
+copies; rm -rf /root/.config/gtk-4.0; ln -s /opt/far /root/.config/gtk-4.0
+as_tester root_remove >/dev/null
+is "a link elsewhere is neither followed nor removed" [ -L /root/.config/gtk-4.0 -a -f /opt/far/gtk.css ]
+rm -f /root/.config/gtk-4.0
+# The folder above being a link, or a copy others can write to: same.
+copies; mv /root/.config /root/.config.real; mkdir -p /home/tester/fake; cp -r /root/.config.real/. /home/tester/fake/; ln -s /home/tester/fake /root/.config
+as_tester root_remove >/dev/null
+is "a linked .config isn't followed" [ -f /home/tester/fake/gtk-4.0/gtk.css ]
+rm -f /root/.config; mv /root/.config.real /root/.config
+copies; chown tester /root/.config/gtk-4.0; as_tester root_remove >/dev/null
+is "a copy that isn't root's stays" [ -f /root/.config/gtk-4.0/gtk.css ]
+rm -rf /root/.config/gtk-4.0
+
 rm -f "$fns"
 if (( fail )); then echo "root-e2e: FAILED"; exit 1; fi
 echo "root-e2e: all good"
