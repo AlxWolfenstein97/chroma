@@ -17,6 +17,7 @@ import sys
 import shutil
 import subprocess
 import tempfile
+import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -101,15 +102,27 @@ def contrast_ratio(a: str, b: str) -> float:
 
 def read_colors_toml(path: Path) -> dict[str, str]:
     """The key = "value" pairs of a colors.toml, as written (no derived shades)."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        parsed = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        parsed = None
+    if parsed is not None:
+        return {key: str(value) for key, value in parsed.items()
+                if not isinstance(value, (dict, list))}
+    # Not valid TOML (a repeated key, a bare value): take what can be read,
+    # leaving out a comment after the value.
     data: dict[str, str] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or "=" not in stripped:
             continue
         key, _, value = stripped.partition("=")
-        key = key.strip()
+        key, value = key.strip(), value.strip()
+        quoted = re.match(r"""(["'])(.*?)\1""", value)
+        value = quoted.group(2) if quoted else re.split(r"\s#", value)[0].strip()
         if key:
-            data[key] = value.strip().strip('"').strip("'")
+            data[key] = value
     return data
 
 
