@@ -3,11 +3,46 @@
 # Chroma doesn't theme those any more. Sourced by install.sh and uninstall.sh,
 # which bring elevate, note, $state; nothing here sets anything up.
 #
-# Each step is one root command inside /root or /etc. Only folders the root
-# copy marked as its own and links into your home come out, and what root had
+# Each step is one root command inside /root or /etc. The units, the checker
+# and root's copies are shared by the whole computer, so they only come out
+# when the units say they were set up for you; a note in your home isn't
+# enough. Links come out only if they point into your home. What root had
 # before (*.chroma-prelink) goes back.
 
 root_unit=${root_unit:-/etc/systemd/system/chroma-root-sync.path}
+root_service=${root_service:-/etc/systemd/system/chroma-root-sync.service}
+
+# Whose is the system-wide part? Prints mine, other, unclear (the units
+# disagree, or say nothing) or none (no units). The path unit lists the home it
+# watches, the service the account it copies from. Both are world-readable.
+root_owner() {
+  local line me path_says="" service_says=""
+  me=$(id -un) || return 1
+  if [[ -e $root_unit || -L $root_unit ]]; then
+    path_says=unclear
+    while IFS= read -r line; do
+      [[ $line == PathChanged=* ]] || continue
+      if [[ $line == "PathChanged=$HOME/"* ]]; then line=mine; else line=other; fi
+      if [[ $path_says == unclear ]]; then path_says=$line
+      elif [[ $path_says != "$line" ]]; then path_says=unclear; break; fi
+    done < <(cat -- "$root_unit" 2>/dev/null)
+  fi
+  if [[ -e $root_service || -L $root_service ]]; then
+    service_says=unclear
+    while IFS= read -r line; do
+      case $line in
+        "ExecStart=/usr/local/lib/chroma/chroma-root-sync $me") service_says=mine ;;
+        "ExecStart=/usr/local/lib/chroma/chroma-root-sync "?*) service_says=other ;;
+      esac
+    done < <(cat -- "$root_service" 2>/dev/null)
+  fi
+  case $path_says:$service_says in
+    :) echo none ;;
+    mine:mine|mine:|:mine) echo mine ;;
+    other:other|other:|:other) echo other ;;
+    *) echo unclear ;;
+  esac
+}
 
 # Anything of yours left? The unit counts only if it watches your home.
 root_left() {
@@ -37,23 +72,75 @@ remove_root_copy_one() {
   elevate rm -rf -- "$dest" && root_put_back "$dest"
 }
 
-root_remove() {
-  elevate true \
-    && { ! elevate test -e /etc/systemd/system/chroma-root-sync.path \
-         || elevate systemctl disable --now chroma-root-sync.path; } \
-    && elevate rm -f -- /etc/systemd/system/chroma-root-sync.path /etc/systemd/system/chroma-root-sync.service \
-    && elevate systemctl daemon-reload \
-    && elevate rm -rf -- /usr/local/lib/chroma \
+# Root's Chroma themes, each marked as a copy.
+remove_root_themes() {
+  local found mark
+  local -a marks
+  elevate test -d /root/.local/share/themes || return 0
+  found=$(elevate find /root/.local/share/themes -mindepth 2 -maxdepth 2 -type f \
+    -path '*-chroma-[ab]/.chroma-root-sync') || return 1
+  # Not a while-read loop: elevate needs the terminal as stdin.
+  mapfile -t marks <<<"$found"
+  for mark in "${marks[@]}"; do
+    mark=${mark%$'\r'}
+    [[ $mark == /root/.local/share/themes/*-chroma-[ab]/.chroma-root-sync ]] || continue
+    elevate rm -rf -- "${mark%/.chroma-root-sync}" || return 1
+  done
+}
+
+# The system-wide part, once it's known to be yours. The units go last: they
+# say whose it is, so a removal that stops halfway can still be finished.
+remove_root_shared() {
+  { ! elevate test -e "$root_unit" || elevate systemctl disable --now chroma-root-sync.path; } \
     && remove_root_copy_one /root/.config/gtk-3.0 \
     && remove_root_copy_one /root/.config/gtk-4.0 \
-    && unlink_root_one /root/.config/gtk-3.0 \
+    && remove_root_themes \
+    && elevate rm -rf -- /usr/local/lib/chroma \
+    && elevate rm -f -- "$root_unit" "$root_service" \
+    && elevate systemctl daemon-reload
+}
+
+# No units, so nothing says whose these are. Nothing runs them or refreshes
+# them any more: they stay, and you're told.
+root_name_unowned() {
+  local f
+  for f in /usr/local/lib/chroma /root/.config/gtk-3.0/.chroma-root-sync /root/.config/gtk-4.0/.chroma-root-sync; do
+    if elevate test -e "$f"; then
+      note "left ${f%/.chroma-root-sync} alone: an old Chroma made it, but nothing says for which account"
+    fi
+  done
+  return 0
+}
+
+# The first Chroma's sudo rule starts with the account it was for.
+remove_old_sudoers() {
+  local rule=/etc/sudoers.d/chroma-sync-root
+  elevate test -e "$rule" || return 0
+  if elevate grep -q "^$(id -un)[[:space:]]" "$rule"; then
+    elevate rm -f -- "$rule"
+  else
+    note "left $rule alone: it isn't for your account"
+  fi
+}
+
+root_remove() {
+  local owner
+  owner=$(root_owner) || return 1
+  if [[ $owner == unclear ]]; then
+    warn "can't tell which account $root_unit and $root_service belong to, so nothing was removed; look at them first"
+    return 1
+  fi
+  elevate true || return 1
+  case $owner in
+    mine) remove_root_shared || return 1 ;;
+    other) note "the root theming on this computer was set up for another account; that part stays" ;;
+    none) root_name_unowned ;;
+  esac
+  unlink_root_one /root/.config/gtk-3.0 \
     && unlink_root_one /root/.config/gtk-4.0 \
     && unlink_root_one /root/.config/qt6ct \
     && unlink_root_one /root/.config/qt5ct \
     && unlink_root_one /root/.local/share/themes \
-    && { ! elevate test -d /root/.local/share/themes \
-         || elevate find /root/.local/share/themes -mindepth 1 -maxdepth 1 -type d \
-              -name '*-chroma-[ab]' -exec rm -rf -- {} +; } \
-    && elevate rm -f -- /etc/sudoers.d/chroma-sync-root \
+    && remove_old_sudoers \
     && rm -f "$state/root-linked" "$state/root-synced" "$state/root-teardown-pending"
 }

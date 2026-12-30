@@ -209,8 +209,11 @@ before it's written.
   terminal and `uninstall.sh` remove what's left of it with single `sudo`
   commands, all in `bin/chroma-root-remove.sh`; the quiet start-up only
   notifies. While any of it is left, `chroma-apply` refuses to run, so the
-  theme hook does nothing. Only folders Chroma marked and links into your home go, and what
-  root had before (`*.chroma-prelink`) is put back.
+  theme hook does nothing. The system-wide part (the units, the checker and
+  root's copies) only goes if its units name your account; another account's
+  stays, and so does anything that doesn't say whose it is. Otherwise only
+  links into your home go. What root had before (`*.chroma-prelink`) is put
+  back.
 - **Only with `chroma-gtk4-live on`:** gtk4-live-css, and the update hook
   `~/.config/omarchy/hooks/post-update.d/chroma-gtk4-live`. Builds happen in
   `~/.cache/chroma/gtk4-live`.

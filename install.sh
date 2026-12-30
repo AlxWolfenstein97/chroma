@@ -334,7 +334,7 @@ if root_left; then
   else
     note "removing the old theming for root apps (password once — sudo on TTY)"
     if root_remove; then
-      note "root's own GTK settings are back"
+      note "your account's old root theming is out"
     else
       root_pending=1
     fi

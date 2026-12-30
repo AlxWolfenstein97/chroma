@@ -46,9 +46,10 @@ copies() {
   echo copy | tee /root/.config/gtk-3.0/settings.ini >/root/.config/gtk-4.0/gtk.css
   touch /root/.config/gtk-3.0/.chroma-root-sync /root/.config/gtk-4.0/.chroma-root-sync
   echo old >/root/.local/share/themes/keep
+  touch /root/.local/share/themes/adw-gtk3-dark-chroma-a/.chroma-root-sync
   echo x >/usr/local/lib/chroma/chroma-root-sync
-  printf '# chroma:managed\n[Path]\nPathChanged=/home/tester/.config/gtk-3.0/settings.ini\n' >/etc/systemd/system/chroma-root-sync.path
-  echo '# chroma:managed' >/etc/systemd/system/chroma-root-sync.service
+  printf '# chroma:managed\n[Path]\nPathChanged=/home/%s/.config/gtk-3.0/settings.ini\n' "${1:-tester}" >/etc/systemd/system/chroma-root-sync.path
+  printf '# chroma:managed\n[Service]\nExecStart=/usr/local/lib/chroma/chroma-root-sync %s\n' "${2:-${1:-tester}}" >/etc/systemd/system/chroma-root-sync.service
   su tester -c "mkdir -p $state; echo x >$state/root-synced"
 }
 su tester -c "mkdir -p ~/.config/gtk-3.0 ~/.local/share/themes; echo tester >~/.config/gtk-3.0/settings.ini"
@@ -104,6 +105,47 @@ is "links: root's own gtk-3.0 is back, a folder" \
   [ ! -L /root/.config/gtk-3.0 -a "$(cat /root/.config/gtk-3.0/settings.ini 2>/dev/null)" = mine ]
 is "links: one that isn't into tester's home stays" [ "$(readlink /root/.config/gtk-4.0)" = /opt/elsewhere ]
 is "tester's own settings are untouched" [ "$(cat /home/tester/.config/gtk-3.0/settings.ini)" = tester ]
+
+# Someone else's setup. A stale note in tester's home (their own setup was
+# replaced) must not take it out: only tester's note and links go.
+everything() { find /root/.config /root/.local/share/themes /usr/local/lib/chroma /etc/systemd/system/chroma-root-sync.* \
+  -printf '%p %y %l\n' | sort; }
+rm -rf /root/.config/gtk-4.0; copies other
+ln -s /home/tester/.config/qt6ct /root/.config/qt6ct
+: >/run/systemctl-calls; before=$(everything | grep -v qt6ct)
+out=$(as_tester 'root_remove && echo REMOVED; root_left || echo CLEAN')
+is "another account's: finishes for tester" grep -q REMOVED <<<"$out" || echo "$out"
+is "another account's: says so" grep -q 'another account' <<<"$out"
+is "another account's: tester isn't paused any more" grep -q CLEAN <<<"$out"
+is "another account's: units, checker, copies and themes all stay" [ "$(everything)" = "$before" ]
+is "another account's: tester's own link is gone" gone /root/.config/qt6ct
+isnt "another account's: its unit isn't turned off" grep -q disable /run/systemctl-calls
+# An account whose name only starts the same is someone else too.
+copies tester2; before=$(everything)
+as_tester 'root_remove' >/dev/null
+is "tester2 isn't tester: all stays" [ "$(everything)" = "$before" ]
+
+# Units that disagree: nothing goes, and it stays unfinished.
+copies tester other; before=$(everything)
+out=$(as_tester 'root_remove || echo UNFINISHED')
+is "units that disagree: unfinished" grep -q UNFINISHED <<<"$out"
+is "units that disagree: nothing is removed" [ "$(everything)" = "$before" ]
+is "units that disagree: the note stays" [ -f $state/root-synced ]
+
+# No units: nothing says whose the copies are.
+copies; rm -f /etc/systemd/system/chroma-root-sync.*; before=$(everything 2>/dev/null)
+out=$(as_tester 'root_remove && echo REMOVED; root_left || echo CLEAN')
+is "no units: finishes" grep -q CLEAN <<<"$out" || echo "$out"
+is "no units: names what it left" grep -q 'left /usr/local/lib/chroma alone' <<<"$out"
+is "no units: the copies stay" [ "$(everything 2>/dev/null)" = "$before" ]
+
+# The first Chroma's sudo rule, for tester and for someone else.
+echo 'other ALL=(root) NOPASSWD: /usr/bin/true' >/etc/sudoers.d/chroma-sync-root; chmod 440 /etc/sudoers.d/chroma-sync-root
+as_tester 'root_remove' >/dev/null
+is "sudo rule for another account stays" [ -f /etc/sudoers.d/chroma-sync-root ]
+echo 'tester ALL=(root) NOPASSWD: /usr/bin/true' >/etc/sudoers.d/chroma-sync-root
+as_tester 'root_remove' >/dev/null
+is "tester's sudo rule goes" gone /etc/sudoers.d/chroma-sync-root
 
 rm -f "$fns"
 if (( fail )); then echo "root-e2e: FAILED"; exit 1; fi

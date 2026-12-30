@@ -184,7 +184,7 @@ root_teardown() {
   note "removing the old theming for root apps (password once — sudo on TTY)"
   if root_remove; then
     root_done=1
-    note "root's own GTK settings are back"
+    note "your account's old root theming is out"
   else
     warn "root removal not finished — run this again from a terminal: $here/uninstall.sh"
   fi
